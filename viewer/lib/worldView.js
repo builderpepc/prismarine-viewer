@@ -1,6 +1,7 @@
 const { spiral, ViewRect, chunkPos } = require('./simpleUtils')
 const { Vec3 } = require('vec3')
 const EventEmitter = require('events')
+const { isBlockEntity } = require('./blockEntities')
 
 class WorldView extends EventEmitter {
   constructor (world, viewDistance, position = new Vec3(0, 0, 0), emitter = null) {
@@ -41,6 +42,13 @@ class WorldView extends EventEmitter {
       blockUpdate: function (oldBlock, newBlock) {
         const stateId = newBlock.stateId ? newBlock.stateId : ((newBlock.type << 4) | newBlock.metadata)
         worldView.emitter.emit('blockUpdate', { pos: oldBlock.position, stateId })
+        if (isBlockEntity(oldBlock.name)) {
+          worldView.emitter.emit('removeBlockEntity', { pos: oldBlock.position })
+        }
+        if (isBlockEntity(newBlock.name)) {
+          const properties = newBlock.getProperties ? newBlock.getProperties() : {}
+          worldView.emitter.emit('blockEntity', { pos: newBlock.position, name: newBlock.name, properties })
+        }
       }
     }
 
@@ -93,6 +101,26 @@ class WorldView extends EventEmitter {
         const chunk = column.toJson()
         this.emitter.emit('loadChunk', { x: pos.x, z: pos.z, chunk })
         this.loadedChunks[`${pos.x},${pos.z}`] = true
+        this._emitBlockEntities(pos, column)
+      }
+    }
+  }
+
+  _emitBlockEntities (pos, column) {
+    for (let y = 0; y < 256; y++) {
+      for (let localX = 0; localX < 16; localX++) {
+        for (let localZ = 0; localZ < 16; localZ++) {
+          try {
+            const block = column.getBlock(new Vec3(localX, y, localZ))
+            if (block && isBlockEntity(block.name)) {
+              const worldPos = { x: pos.x + localX, y, z: pos.z + localZ }
+              const properties = block.getProperties ? block.getProperties() : {}
+              this.emitter.emit('blockEntity', { pos: worldPos, name: block.name, properties })
+            }
+          } catch (e) {
+            // Some versions have restricted y ranges; skip invalid positions silently
+          }
+        }
       }
     }
   }

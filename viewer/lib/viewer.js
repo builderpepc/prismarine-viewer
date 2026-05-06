@@ -103,6 +103,14 @@ class Viewer {
       this.setBlockStateId(new Vec3(pos.x, pos.y, pos.z), stateId)
     })
 
+    emitter.on('blockEntity', ({ pos, name, properties }) => {
+      this.world.blockEntities.setBlock(pos, name, properties)
+    })
+
+    emitter.on('removeBlockEntity', ({ pos }) => {
+      this.world.blockEntities.removeBlock(pos)
+    })
+
     this.domElement.addEventListener('pointerdown', (evt) => {
       const raycaster = new THREE.Raycaster()
       const mouse = new THREE.Vector2()

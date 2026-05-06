@@ -4,6 +4,7 @@ const Vec3 = require('vec3').Vec3
 const { loadTexture, loadJSON } = globalThis.isElectron ? require('./utils.electron.js') : require('./utils')
 const { EventEmitter } = require('events')
 const { dispose3 } = require('./dispose')
+const { BlockEntities } = require('./blockEntities')
 
 function mod (x, n) {
   return ((x % n) + n) % n
@@ -15,6 +16,7 @@ class WorldRenderer {
     this.active = false
     this.version = undefined
     this.scene = scene
+    this.blockEntities = new BlockEntities(scene, undefined)
     this.loadedChunks = {}
     this.sectionsOutstanding = new Set()
     this.renderUpdateEmitter = new EventEmitter()
@@ -70,6 +72,7 @@ class WorldRenderer {
       this.scene.remove(mesh)
     }
     this.sectionMeshs = {}
+    this.blockEntities.clear()
     for (const worker of this.workers) {
       worker.postMessage({ type: 'reset' })
     }
@@ -78,6 +81,7 @@ class WorldRenderer {
   setVersion (version) {
     this.version = version
     this.resetWorld()
+    this.blockEntities.setVersion(version)
     this.active = true
     for (const worker of this.workers) {
       worker.postMessage({ type: 'version', version })
@@ -124,6 +128,7 @@ class WorldRenderer {
 
   removeColumn (x, z) {
     delete this.loadedChunks[`${x},${z}`]
+    this.blockEntities.removeColumn(x, z)
     for (const worker of this.workers) {
       worker.postMessage({ type: 'unloadChunk', x, z })
     }
