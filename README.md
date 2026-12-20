@@ -165,6 +165,8 @@ Options:
 * `prefix` a path the server's routes sit under; `host` the interface it listens on (all by default)
 * `lookUpProfiles` look up the skins of players' heads that name a player without their skin, from Mojang's
   API and session server, as the game does online; default: `false` (the default skin for the id or name)
+* `entityShadows` entities' round shadows on the ground, as the game's Entity Shadows option; default: `true`, as
+  in the game (its Fast preset turns them off)
 * the game's own data, as the headless renderer (`lib/renderProcess.js`) takes it, all optional: `models`
   (the models file's path: the page fetches it from `models.json` beside itself, compressed, before it
   connects), `timeline` and `moon` (the day and moon timelines), `dimension` (the dimension type),
@@ -367,6 +369,10 @@ Minecraft 26.1.2 (the class, shader or data file is named in the code):
   half and half, stopped by what blocks light but bedrock) and only on a pyramid (`updateBase`), drawn as
   `BeaconRenderer` draws it: a solid beam turning with the world's age and a faint glow about it, the texture
   running up both, wider far off.
+- **Entity shadows** (`viewer/lib/shadows.js`): as the game casts them with Entity Shadows on
+  (`EntityRenderer.extractShadow`): a round dark patch on the tops of the whole blocks under an entity, as wide and
+  as dark as its renderer says (the models file has each one's), fainter the higher the entity, the darker the
+  place and the farther the camera.
 - **Maps in item frames**: the map's picture from the colours the server sends (`MapColor.getColorFromPackedId`,
   as the models file has every colour), turned with the frame, in the larger frame the game puts about a map, a
   glow frame's at block light 13; a map the client has no data for is drawn as the item. (Markers are not drawn.)

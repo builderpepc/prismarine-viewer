@@ -393,6 +393,20 @@ public final class ModelDumper {
         out.addProperty("far", Math.round(near / Entity.getViewScale() * 100.0) / 100.0);
         // (which renderer drew it: the viewer turns what ThrownItemRenderer and ExperienceOrbRenderer draw to the camera, as they do)
         out.addProperty("renderer", renderer.getClass().getSimpleName());
+        // How wide and how dark a shadow it casts (EntityRenderer.getShadowRadius and getShadowStrength, which renderers
+        // override, for the state it is drawn in): [radius, strength]
+        try {
+            java.lang.reflect.Method radius = EntityRenderer.class.getDeclaredMethod("getShadowRadius", EntityRenderState.class);
+            java.lang.reflect.Method strength = EntityRenderer.class.getDeclaredMethod("getShadowStrength", EntityRenderState.class);
+            radius.setAccessible(true);
+            strength.setAccessible(true);
+            JsonArray shadow = new JsonArray();
+            shadow.add(round((Float) radius.invoke(renderer, state)));
+            shadow.add(round((Float) strength.invoke(renderer, state)));
+            out.add("shadow", shadow);
+        } catch (ReflectiveOperationException problem) {
+            this.problems.add(key + " shadow: " + problem);
+        }
         JsonArray layers = new JsonArray();
         rest.forEach(layer -> layers.add(layer.json(this)));
         out.add("layers", layers);

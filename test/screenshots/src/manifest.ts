@@ -83,6 +83,8 @@ export interface View {
   clouds?: "fast" | "fancy";
   /** The game's Mipmap Levels for this view (1 to 4); absent: none, as `CLIENT_OPTIONS` has it. */
   mipmaps?: number;
+  /** The game's Entity Shadows on for this view; absent: off, as `CLIENT_OPTIONS` (the Fast preset) has it. */
+  shadows?: boolean;
   /** The moment animations are held at; absent: everything at rest. */
   hold?: Hold;
   /** The dimension the view is in: absent for the overworld. */

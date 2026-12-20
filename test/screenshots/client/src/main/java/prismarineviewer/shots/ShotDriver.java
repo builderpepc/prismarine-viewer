@@ -188,6 +188,12 @@ public final class ShotDriver {
             minecraft.options.cloudStatus().set(clouds);
             return "the clouds to become " + clouds;
         }
+        // Entity Shadows: off (the suite's default, options.txt, the Fast preset) or on for a view that wants them
+        boolean shadows = request.has("shadows") && request.get("shadows").getAsBoolean();
+        if (minecraft.options.entityShadows().get() != shadows) {
+            minecraft.options.entityShadows().set(shadows);
+            return "entity shadows to become " + shadows;
+        }
         Window window = minecraft.getWindow();
         int width = request.get("width").getAsInt();
         int height = request.get("height").getAsInt();
@@ -261,6 +267,7 @@ public final class ShotDriver {
         // (the clouds the game had: Options.getCloudStatus)
         answer.addProperty("clouds", minecraft.options.getCloudStatus().name().toLowerCase(java.util.Locale.ROOT));
         answer.addProperty("mipmaps", minecraft.options.mipmapLevels().get());
+        answer.addProperty("shadows", minecraft.options.entityShadows().get());
         answer.addProperty("cloudRange", minecraft.options.cloudRange().get());
         return answer;
     }

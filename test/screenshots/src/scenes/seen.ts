@@ -618,4 +618,36 @@ const maps: Scene = {
   },
 };
 
-export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps];
+/**
+ * Entities' shadows with the game's Entity Shadows on: mobs on the floor (a young one smaller), a dropped item, one on a
+ * slab (no shadow: not a whole block), one above the floor (fainter), one under a roof (in less light), one at the
+ * edge of a step (on both levels).
+ */
+const shadows: Scene = {
+  name: "shadows",
+  tags: ["entities", ...LATE],
+  build(builder) {
+    builder.fill([-8, -1, -6], [8, -1, 8], "smooth_stone");
+    // (kept: a zombie with no player near would be gone before the next camera comes)
+    const still = "NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b";
+    builder.summonRaw("cow", [-4, 0, 2], `{${still},Rotation:[160f,0f]}`);
+    builder.summonRaw("cow", [-1.5, 0, 2], `{${still},Age:-24000,Rotation:[200f,0f]}`);
+    builder.summonRaw("zombie", [1, 0, 2], `{${still},Rotation:[180f,0f]}`);
+    builder.summonRaw("item", [3, 0, 1], '{Item:{id:"minecraft:diamond",count:1},Age:-32768,PickupDelay:32767,NoGravity:1b,Motion:[0d,0d,0d]}');
+    builder.set([5, 0, 2], "smooth_stone_slab");
+    builder.summonRaw("pig", [5.5, 0.5, 2.5], `{${still},Rotation:[180f,0f]}`);
+    builder.summonRaw("chicken", [-6, 1.2, 0], `{${still},NoGravity:1b,Rotation:[150f,0f]}`);
+    builder.fill([-7, 3, 4], [-3, 3, 7], "stone");
+    builder.summonRaw("sheep", [-5, 0, 5.5], `{${still},Rotation:[180f,0f]}`);
+    builder.fill([0, 0, 5], [3, 0, 7], "stone");
+    builder.summonRaw("pig", [0.1, 1, 6], `{${still},Rotation:[90f,0f]}`);
+    const on = { shadows: true };
+    builder.view("front", [0, 3, -5], [0, 0.5, 3], on);
+    builder.view("near", [-3, 1.6, -1], [-3, 0, 2], on);
+    builder.view("roof", [-5, 1.5, 1.5], [-5, 0, 5.5], on);
+    builder.view("dusk", [0, 3, -5], [0, 0.5, 3], { ...on, time: 12800 });
+    builder.view("off", [0, 3, -5], [0, 0.5, 3]);
+  },
+};
+
+export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows];

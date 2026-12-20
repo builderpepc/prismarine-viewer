@@ -157,7 +157,8 @@ export async function arrive(bot: Bot, view: View): Promise<void> {
     }
     await sleep(25);
   }
-  throw new Error(`${view.id}: the bot is at ${bot.entity.position.toString()}, not ${feet.toString()}, or its chunks or its ${entities} entities (${entitiesNear(bot, feet)} here) did not arrive`);
+  const here = Object.values(bot.entities).filter((entity) => entity !== bot.entity && entity.position.distanceTo(feet) <= ENTITY_RANGE + 2).map((entity) => entity.name ?? "?");
+  throw new Error(`${view.id}: the bot is at ${bot.entity.position.toString()}, not ${feet.toString()}, or its chunks or its ${entities} entities (${entitiesNear(bot, feet)} here: ${here.join(", ")}) did not arrive`);
 }
 
 /** How many entities other than the bot itself the bot knows of near a position. */
@@ -262,6 +263,8 @@ export async function openViewerCamera(port: number, manifest: Manifest, size: {
         ...(moon === undefined ? {} : { moonPhase: environment.moonPhaseAt(moon, gameTime) }),
         clouds: view.clouds ?? manifest.viewer.clouds,
         mipmaps: view.mipmaps ?? 0,
+        // (the client's Entity Shadows: off, as the Fast preset has it, unless the view turns them on)
+        entityShadows: view.shadows ?? false,
         // (the client's Particles option: Minimal)
         particles: "minimal",
         animationTicks: manifest.viewer.animationTicks,

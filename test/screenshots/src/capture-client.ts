@@ -35,6 +35,8 @@ interface Done {
   smooth?: boolean;
   /** The game's cloud setting when it drew ("off", "fast", "fancy") and its cloud range in chunks. */
   clouds?: string;
+  /** Whether the game had Entity Shadows on. */
+  shadows?: boolean;
   cloudRange?: number;
   frames?: number;
   waitedMs?: number;
@@ -155,6 +157,9 @@ export function checkDone(view: View, done: Done): string | null {
   if (done.clouds !== undefined && done.clouds !== (view.clouds ?? "off")) {
     return `the clouds were ${done.clouds}, not ${view.clouds ?? "off"}`;
   }
+  if (done.shadows !== undefined && done.shadows !== (view.shadows ?? false)) {
+    return `entity shadows were ${done.shadows ? "on" : "off"}`;
+  }
   const rain = view.weather === "clear" ? 0 : 1;
   const thunder = view.weather === "thunder" ? 1 : 0;
   if (Math.abs((done.rain ?? -1) - rain) > 0.02 || Math.abs((done.thunder ?? -1) - thunder) > 0.02) {
@@ -223,7 +228,7 @@ async function captureReferencesIn(project: "scenes" | "natural", manifest: Mani
       }
       const gameTime = await stage.queryGameTime();
       const out = join(CLIENT_SHOTS, viewFile(view.id));
-      request({ id: view.id, out, width: view.width, height: view.height, x: view.x, y: view.y, z: view.z, yaw: view.yaw, pitch: view.pitch, chunkRadius: 5, smooth: view.smooth, entities: view.entities, clouds: view.clouds ?? "off", ...(view.mipmaps === undefined ? {} : { mipmaps: view.mipmaps }), ...(view.hold === undefined ? {} : { hold: view.hold }) });
+      request({ id: view.id, out, width: view.width, height: view.height, x: view.x, y: view.y, z: view.z, yaw: view.yaw, pitch: view.pitch, chunkRadius: 5, smooth: view.smooth, entities: view.entities, clouds: view.clouds ?? "off", shadows: view.shadows ?? false, ...(view.mipmaps === undefined ? {} : { mipmaps: view.mipmaps }), ...(view.hold === undefined ? {} : { hold: view.hold }) });
       const done = await awaitFile<Done>("done.json", SHOT_TIMEOUT_MS, client);
       const problem = checkDone(view, done);
       if (problem !== null) {

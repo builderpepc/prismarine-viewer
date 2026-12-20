@@ -8,6 +8,7 @@ const { Vec3 } = require('vec3')
 const { computeEnvironment, computeFog, lightmapColor, DAYLIGHT, effectsLight } = require('./environment')
 const { flashedEnvironment } = require('./lightning')
 const { ParticleEngine } = require('./particles')
+const { EntityShadows } = require('./shadows')
 const { campfireTick } = require('./ambient')
 const { precipitationAt: precipitationKindAt } = require('./biomeTemperature')
 
@@ -96,8 +97,12 @@ class Viewer {
   // (Entities.hold) and { lid, bell, pot, book } (BlockEntities.hold).
   // `biome`: the biome the camera is in, for a viewer without a world of its own to ask (the browser page).
   // `particles`: the game's Particles option, 'all' (the game's own default), 'decreased' or 'minimal'.
-  setEnvironment ({ timeline, dimension, ticks, rain = 0, thunder = 0, fogDistance, moonPhase = 'full_moon', gameTime = 0, clouds = true, animationTicks, weatherTicks, flat = false, waterVision = 1, smoothLighting = true, nameTags = true, hold, biome, effects = {}, spectator = false, mipmaps, particles = 'all' } = {}) {
+  // `entityShadows`: the game's Entity Shadows option (on by default; the Fast preset turns it off).
+  setEnvironment ({ timeline, dimension, ticks, rain = 0, thunder = 0, fogDistance, moonPhase = 'full_moon', gameTime = 0, clouds = true, animationTicks, weatherTicks, flat = false, waterVision = 1, smoothLighting = true, nameTags = true, hold, biome, effects = {}, spectator = false, mipmaps, particles = 'all', entityShadows = true } = {}) {
     this.particleOption = particles
+    this.entityShadowsOn = entityShadows
+    // (the dimension type's ambient light, which lifts how bright a shadow's place counts: Lightmap.getBrightness)
+    this.dimensionAmbient = dimension?.ambient_light ?? 0
     this.particles?.setOption(particles)
     this.environmentInputs = timeline ? { timeline, dimension, ticks, rain, thunder } : null
     this.plainWeather = { rain, thunder }
@@ -388,6 +393,22 @@ class Viewer {
   }
 
   // The environment again when lightning starts or stops flashing the sky
+  // Every entity's shadow, with the Entity Shadows option on (EntityRenderer.extractShadow)
+  castShadows () {
+    if (!this.entityShadowsOn) {
+      if (this.shadows) this.shadows.mesh.visible = false
+      return
+    }
+    if (!this.assetsVersion) return
+    if (!this.shadows) this.shadows = new EntityShadows(this.scene, this.assetsVersion)
+    this.shadows.update(this.entities.shadowCasters(), this.camera.position, {
+      shapesAt: (x, y, z) => this.world.asked?.shapesAt(x, y, z) ?? null,
+      lightAt: (at) => this.world.asked?.lightAt(at) ?? null,
+      skyDarken: Math.floor(15 - (this.environment?.skyLightLevel ?? 15)),
+      ambient: this.dimensionAmbient ?? 0
+    })
+  }
+
   followFlash () {
     const flashing = !!this.entities.skyFlashing
     if (flashing === !!this.skyFlash || !this.environment) return
@@ -706,6 +727,7 @@ class Viewer {
     this.world.blockEntities.animate((x, y, z) => this.nearestPlayer(x, y, z))
     this.world.blockEntities.showBeams((x, y, z) => this.world.asked?.beamAt(x, y, z) ?? null, this.camera.position)
     this.world.blockEntities.showPortals((x, y, z) => this.world.asked?.shapesAt(x, y, z) ?? null)
+    this.castShadows()
     // (the glint runs with the time the game has run, times its speed, 0.5 by default; a still picture holds it)
     animateGlint(this.entities.stillItems ? 0 : performance.now() * 0.5 * 8)
     this.world.blockEntities.nearCamera(this.camera.position)

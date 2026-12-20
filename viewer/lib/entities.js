@@ -1346,6 +1346,20 @@ class Entities {
   }
 
   // Do away with an entity's mesh and what goes with it
+  // What casts a shadow (EntityRenderer.getShadowRadius and getShadowStrength, as the models file has them for each
+  // model; a dropped item's, the item entity's): [{ at, radius, strength }], none for the invisible or the unseen
+  shadowCasters () {
+    const casters = []
+    for (const [id, mesh] of Object.entries(this.entities)) {
+      if (!mesh.visible) continue
+      const key = mesh.itemName !== undefined ? 'item' : mesh.modelKey
+      const shadow = key && gameEntity(key)?.shadow
+      if (!shadow || !(shadow[0] > 0) || isInvisible(this.known[id]?.meta)) continue
+      casters.push({ at: mesh.position, radius: shadow[0], strength: shadow[1] })
+    }
+    return casters
+  }
+
   // A map's colours, as the server has sent them (rememberMaps): its picture, and the frames that hold it drawn anew
   setMap (id, colors) {
     const known = this.maps.get(id)
