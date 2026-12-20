@@ -55,9 +55,13 @@ function loadFont (version, cb) {
     for (const provider of file ? file.space : []) Object.assign(spaces, provider.advances)
     fonts.set(key, Promise.all(providers.map((provider, sheet) => new Promise(resolve => {
       const path = `textures/${version}/${provider.file.replace(/^minecraft:/, '')}`
-      loadPixels(path, pixels => loadTexture(path, loaded => {
-        resolve({ glyphs: sheetGlyphs(pixels, provider, sheet), texture: crisp(new THREE.Texture(loaded.image)) })
-      }))
+      // (a sheet whose picture is not there gives no glyphs)
+      loadPixels(path, pixels => {
+        if (!pixels) return resolve({ glyphs: {}, texture: null })
+        loadTexture(path, loaded => {
+          resolve({ glyphs: sheetGlyphs(pixels, provider, sheet), texture: crisp(new THREE.Texture(loaded.image)) })
+        })
+      })
     }))).then(sheets => ({
       // (a character two pictures have is the first one's)
       glyphs: Object.assign({}, ...sheets.map(sheet => sheet.glyphs).reverse()),

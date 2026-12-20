@@ -15,14 +15,22 @@ function loadTexture (texture, cb) {
 const pixelCache = {}
 function loadPixels (texture, cb) {
   if (!pixelCache[texture]) {
-    // (null for a picture there is not)
-    pixelCache[texture] = new Promise(resolve => new THREE.TextureLoader().load(texture, ({ image }) => {
-      const canvas = document.createElement('canvas')
-      canvas.width = image.width
-      canvas.height = image.height
-      canvas.getContext('2d').drawImage(image, 0, 0)
-      resolve(canvas.getContext('2d').getImageData(0, 0, image.width, image.height))
-    }, undefined, () => resolve(null)))
+    // (null for a picture there is not, once asked for three times: a fetch can fail now and then under load; and
+    // not kept, to be asked for again another time)
+    pixelCache[texture] = new Promise(resolve => {
+      const attempt = (left) => new THREE.TextureLoader().load(texture, ({ image }) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = image.width
+        canvas.height = image.height
+        canvas.getContext('2d').drawImage(image, 0, 0)
+        resolve(canvas.getContext('2d').getImageData(0, 0, image.width, image.height))
+      }, undefined, () => {
+        if (left > 0) return setTimeout(() => attempt(left - 1), 200)
+        delete pixelCache[texture]
+        resolve(null)
+      })
+      attempt(2)
+    })
   }
   pixelCache[texture].then(cb)
 }

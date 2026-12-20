@@ -417,6 +417,7 @@ class Sky {
       this.endSky.material.needsUpdate = true
     })
     loadPixels(`${dir}/clouds.png`, (pixels) => {
+      if (!pixels) return
       this.cloudCells = cloudCells(pixels)
       this.cloudCell = null
     })

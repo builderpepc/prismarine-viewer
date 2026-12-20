@@ -229,7 +229,7 @@ function applyLook (mesh, entity) {
       for (const part of parts) rotateGameModelPart(mesh, part, [pose.pitch ?? pose.x ?? 0, pose.yaw ?? pose.y ?? 0, pose.roll ?? pose.z ?? 0])
     }
   }
-  const framing = JSON.stringify([entity.frameItem ?? null, meta.rotation ?? 0, entity.frameGlint, entity.frameLook])
+  const framing = JSON.stringify([entity.frameItem ?? null, meta.rotation ?? 0, entity.frameGlint, entity.frameLook, !!entity.mapShown])
   if ((entity.name === 'item_frame' || entity.name === 'glow_item_frame') && mesh.framed !== framing) {
     mesh.framed = framing
     if (mesh.framedItem) {
@@ -237,7 +237,25 @@ function applyLook (mesh, entity) {
       dispose3(mesh.framedItem)
       mesh.framedItem = null
     }
-    if (entity.frameItem) {
+    const map = entity.mapShown ? entity.maps?.get(entity.frameLook?.map) : undefined
+    if (map) {
+      // ItemFrameRenderer.submit for a map: as an item is placed, then turned a quarter for each two steps of the
+      // frame's rotation and half round, the map's 128 pixels to the block, a little before the frame
+      const holder = new THREE.Group()
+      holder.position.set(0, 0, 0.46875)
+      holder.rotation.set(0, Math.PI, 0)
+      const inner = new THREE.Group()
+      inner.position.set(0, 0, isInvisible(meta) ? 0.5 : 0.4375)
+      inner.rotation.set(0, 0, ((meta.rotation ?? 0) % 4) * Math.PI / 2)
+      const material = new THREE.MeshBasicMaterial({ map: map.texture, alphaTest: 0.1 })
+      // (a glow frame's map at block light 13: ItemFrameRenderer.getLightCoords; setLight)
+      if (entity.name === 'glow_item_frame') material.userData.glowFrame = true
+      inner.add(new THREE.Mesh(MAP_QUAD, material))
+      holder.add(inner)
+      holder.dispose = () => material.dispose()
+      mesh.children[0].add(holder)
+      mesh.framedItem = holder
+    } else if (entity.frameItem) {
       // ItemFrameRenderer.submit, for a frame facing south as the model is: out to the wall's face
       // (0.46875), turned half round, back by 0.4375, turned an eighth for each step of the item's
       // rotation, at half size
@@ -261,6 +279,8 @@ function applyLook (mesh, entity) {
 
 // The file's model for an entity: a player's by the width of their arms, any other's by its metadata
 function modelKey (entity) {
+  // (a frame holding a map the client has: the frame ItemFrameRenderer draws about a map)
+  if ((entity.name === 'item_frame' || entity.name === 'glow_item_frame') && entity.mapShown && hasGameModel(`${entity.name}#map`)) return `${entity.name}#map`
   if (entity.name !== 'player') return entity.name ? gameModelKey(entity.name, entity.meta, entity.equipment) : undefined
   return ['player#slim', 'player'].slice(entity.skinModel === 'slim' ? 0 : 1).find(hasGameModel)
 }
@@ -522,6 +542,45 @@ function showEndCrystal (mesh, meta, age, version) {
   // (in the world's axes, whatever way the crystal is turned)
   beam.rotation.y = -mesh.rotation.y
   beam.visible = !!beam.material.map
+}
+
+// A map in a frame (MapRenderer.render, under ItemFrameRenderer's turn half round, scale and shift): a square a block
+// across, its first row of pixels at the top, a hundredth of a pixel before the map's back
+const MAP_QUAD = (() => {
+  const z = -1.01 / 128
+  const corners = [[0.5, -0.5, 0, 1], [-0.5, -0.5, 1, 1], [-0.5, 0.5, 1, 0], [0.5, 0.5, 0, 0]]
+  const position = []
+  const uv = []
+  for (const index of [0, 1, 2, 0, 2, 3]) {
+    position.push(corners[index][0], corners[index][1], z)
+    uv.push(corners[index][2], corners[index][3])
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  return geometry
+})()
+
+// A map's picture from its colour bytes (MapTextureManager: MapColor.getColorFromPackedId, by the models file's
+// mapColours), into `texture` where it has one already
+function mapTexture (colors, texture) {
+  const palette = gameData()?.mapColours
+  const pixels = texture?.image.data ?? new Uint8Array(128 * 128 * 4)
+  for (let i = 0; i < 128 * 128; i++) {
+    const argb = palette[colors[i] & 255] ?? 0
+    pixels[i * 4] = argb >> 16 & 255
+    pixels[i * 4 + 1] = argb >> 8 & 255
+    pixels[i * 4 + 2] = argb & 255
+    pixels[i * 4 + 3] = argb >>> 24
+  }
+  if (texture) {
+    texture.needsUpdate = true
+    return texture
+  }
+  const made = new THREE.DataTexture(pixels, 128, 128, THREE.RGBAFormat)
+  made.magFilter = made.minFilter = THREE.NearestFilter
+  made.needsUpdate = true
+  return made
 }
 
 // PlayerModel.bodyParts, in its order
@@ -1042,6 +1101,8 @@ class Entities {
     // [position, speed] }, what it leaves out being as it is at rest
     this.stillItems = false
     this.hold = null
+    // The maps the client has, by id: { colors, texture }
+    this.maps = new Map()
     // Entity.viewScale: stretches how far off entities are drawn (see drawDistance)
     this.viewScale = 1
     // whether piglins and hoglins turn into zombies here (the dimension's gameplay/piglins_zombify): they shiver
@@ -1285,6 +1346,17 @@ class Entities {
   }
 
   // Do away with an entity's mesh and what goes with it
+  // A map's colours, as the server has sent them (rememberMaps): its picture, and the frames that hold it drawn anew
+  setMap (id, colors) {
+    const known = this.maps.get(id)
+    if (!gameData()?.mapColours) return
+    this.maps.set(id, { colors, texture: mapTexture(colors, known?.texture) })
+    if (known) return
+    for (const [entityId, record] of Object.entries(this.known)) {
+      if (record.frameItem === 'filled_map' && record.frameLook?.map === id) this.update({ id: Number(entityId) })
+    }
+  }
+
   discard (id) {
     const mesh = this.entities[id]
     if (!mesh) return
@@ -1316,6 +1388,12 @@ class Entities {
         if (!part.material || !part.material.color) return
         if (part.material.userData.flame) {
           part.material.color.setRGB(color[0], color[1], color[2])
+          return
+        }
+        // (a map in a glow frame: at block light 13, ItemFrameRenderer.getLightCoords)
+        if (part.material.userData.glowFrame) {
+          const glow = this.leashLight?.color(13, 15) ?? color
+          part.material.color.setRGB(glow[0], glow[1], glow[2])
           return
         }
         // (a game model's layer has a tint of its own under the light, and its glowing layers no light)
@@ -1357,6 +1435,8 @@ class Entities {
         record.frameGlint = entity.frameGlint
         record.frameLook = entity.frameLook
       }
+      // (a frame's map is drawn as a map once the client has its data: ItemFrameRenderer.extractRenderState)
+      record.mapShown = record.frameItem === 'filled_map' && this.maps.has(record.frameLook?.map) && !!gameData()?.mapColours
       if (entity.equipment) record.equipment = entity.equipment
       if (entity.nameTag !== undefined) record.nameTag = entity.nameTag
       for (const key of ['pos', 'yaw', 'pitch', 'headYaw']) if (entity[key] !== undefined) record[key] = entity[key]
@@ -1369,7 +1449,7 @@ class Entities {
         this.discard(entity.id)
       }
       const { name, width, height, meta, username, skin, skinModel, cape, defaultSkin } = record
-      entity = { ...entity, name, width, height, meta, username, skin, skinModel, cape, defaultSkin, frameItem: record.frameItem, frameGlint: record.frameGlint, frameLook: record.frameLook, equipment: record.equipment, version: this.version }
+      entity = { ...entity, name, width, height, meta, username, skin, skinModel, cape, defaultSkin, frameItem: record.frameItem, frameGlint: record.frameGlint, frameLook: record.frameLook, mapShown: record.mapShown, maps: this.maps, equipment: record.equipment, version: this.version }
       if (HANGING.has(record.name) && record.pos) {
         const key = gameModelKey(record.name, record.meta)
         if (key) entity.pos = hangingPosition(record.name, record.pos, record.yaw, record.pitch, gameModelBox(key))

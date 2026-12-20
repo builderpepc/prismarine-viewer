@@ -6,6 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { WORK, WORLD_DIR } from "./paths.js";
 import { inDimension, SCENE_REACH, type Dimension } from "./scene.js";
@@ -22,7 +23,13 @@ export function scenesHash(): string {
   // (and the seed it is built on)
   hash.update(SCENES_SEED);
   SCENES.forEach((_, index) => {
-    hash.update(buildScene(index).commands.join("\n"));
+    const builder = buildScene(index);
+    hash.update(builder.commands.join("\n"));
+    // (and the maps written into it)
+    for (const [id, colors] of builder.maps) {
+      hash.update(`map ${id}`);
+      hash.update(colors);
+    }
   });
   return hash.digest("hex").slice(0, 16);
 }
@@ -71,6 +78,61 @@ async function loadScene(session: Session, origin: readonly [number, number, num
   throw new Error(`the chunks around ${origin.join(" ")} did not load`);
 }
 
+/**
+ * Write the scenes' maps into a saved world, as the server saves map data (MapItemSavedData.CODEC, under
+ * data/minecraft/maps/<id>.dat): locked, at the world's origin, tracking nothing (no markers), with the world's
+ * data version.
+ */
+function writeMaps(world: string, maps: Map<number, Uint8Array>): void {
+  if (maps.size === 0) {
+    return;
+  }
+  const version = dataVersion(join(world, "data", "minecraft", "weather.dat"));
+  const directory = join(world, "data", "minecraft", "maps");
+  mkdirSync(directory, { recursive: true });
+  for (const [id, colors] of maps) {
+    const data = Buffer.concat([
+      nbtString(8, "dimension", "minecraft:overworld"),
+      nbtInt("xCenter", 0),
+      nbtInt("zCenter", 0),
+      nbtNamed(1, "scale", Buffer.from([0])),
+      nbtNamed(7, "colors", Buffer.concat([int32(colors.length), Buffer.from(colors)])),
+      nbtNamed(1, "trackingPosition", Buffer.from([0])),
+      nbtNamed(1, "unlimitedTracking", Buffer.from([0])),
+      nbtNamed(1, "locked", Buffer.from([1])),
+      Buffer.from([0]),
+    ]);
+    const root = Buffer.concat([Buffer.from([10, 0, 0]), nbtNamed(10, "data", data), nbtInt("DataVersion", version), Buffer.from([0])]);
+    writeFileSync(join(directory, `${id}.dat`), gzipSync(root));
+  }
+}
+
+/** The DataVersion a saved data file has (an int tag at its top level). */
+function dataVersion(file: string): number {
+  const bytes = gunzipSync(readFileSync(file));
+  const name = Buffer.from("DataVersion");
+  const at = bytes.indexOf(Buffer.concat([Buffer.from([3, 0, name.length]), name]));
+  if (at < 0) {
+    throw new Error(`no DataVersion in ${file}`);
+  }
+  return bytes.readInt32BE(at + 3 + name.length);
+}
+
+const int32 = (value: number): Buffer => {
+  const out = Buffer.alloc(4);
+  out.writeInt32BE(value);
+  return out;
+};
+const nbtName = (name: string): Buffer => {
+  const bytes = Buffer.from(name, "utf8");
+  const length = Buffer.alloc(2);
+  length.writeUInt16BE(bytes.length);
+  return Buffer.concat([length, bytes]);
+};
+const nbtNamed = (type: number, name: string, payload: Buffer): Buffer => Buffer.concat([Buffer.from([type]), nbtName(name), payload]);
+const nbtInt = (name: string, value: number): Buffer => nbtNamed(3, name, int32(value));
+const nbtString = (type: number, name: string, value: string): Buffer => nbtNamed(type, name, nbtName(value));
+
 /** Build the world and leave it at WORLD_DIR. */
 export async function buildWorld(): Promise<void> {
   mkdirSync(WORK, { recursive: true });
@@ -84,8 +146,12 @@ export async function buildWorld(): Promise<void> {
     await session.command("tick freeze");
     await session.command("time set 6000");
     await session.command("weather clear");
+    const maps = new Map<number, Uint8Array>();
     for (let index = 0; index < SCENES.length; index++) {
       const builder = buildScene(index);
+      for (const [id, colors] of builder.maps) {
+        maps.set(id, colors);
+      }
       const dimension = builder.scene.dimension;
       await loadScene(session, builder.origin, true, dimension);
       for (const command of builder.commands) {
@@ -102,6 +168,7 @@ export async function buildWorld(): Promise<void> {
     }
     // Still frozen: nothing that was placed has ticked (water has not flowed) when the world is saved.
     await saveWorld(session, WORLD_DIR);
+    writeMaps(WORLD_DIR, maps);
     writeFileSync(INFO, `${JSON.stringify({ scenes: scenesHash(), builtAt: new Date().toISOString(), sceneCount: SCENES.length }, null, 2)}\n`);
     console.log(`scene world at ${WORLD_DIR}`);
   } finally {

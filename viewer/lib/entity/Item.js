@@ -256,7 +256,8 @@ function getItemMesh (itemName, version, fallback, display = 'ground', { dye, co
   if (pose && sprites) {
     sprites.forEach(([texture, tint], index) => {
       const path = gameTexturePath(version, texture)
-      loadPixels(path, pixels => loadTexture(path, map => {
+      // (nothing where the picture is not there)
+      loadPixels(path, pixels => pixels && loadTexture(path, map => {
         if (disposed) return
         map.magFilter = THREE.NearestFilter
         map.minFilter = THREE.NearestFilter
@@ -318,7 +319,7 @@ function getItemMesh (itemName, version, fallback, display = 'ground', { dye, co
 
     function boxItem () {
       const path = texturePath(version, texture)
-      loadPixels(path, pixels => loadTexture(path, map => {
+      loadPixels(path, pixels => pixels && loadTexture(path, map => {
         if (disposed) return
         map.magFilter = THREE.NearestFilter
         map.minFilter = THREE.NearestFilter

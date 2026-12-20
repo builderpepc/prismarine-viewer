@@ -8,11 +8,14 @@ export interface ConnectOptions {
   username: string;
   /** How long to wait for the first spawn. */
   spawnTimeoutMs?: number;
+  /** Called with the bot as soon as it is made, before it joins (what the server sends only as one joins). */
+  prepare?: (bot: Bot) => void;
 }
 
 /** Join the server (offline auth) and resolve once the bot has spawned. */
 export async function connectBot(options: ConnectOptions): Promise<Bot> {
   const bot = mineflayer.createBot({ host: options.host, port: options.port, username: options.username, auth: "offline" });
+  options.prepare?.(bot);
   // (the hash of the world's seed, which a viewer draws biome borders by and which only the login brings)
   bot._client.once("login", (packet: { worldState?: { hashedSeed?: unknown } }) => {
     (bot as Bot & { viewerBiomeSeed?: unknown }).viewerBiomeSeed = packet.worldState?.hashedSeed;

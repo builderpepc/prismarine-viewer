@@ -130,7 +130,11 @@ const HOLD_STILL = `(() => {
 /** Join a server and open the web viewer on the bot. */
 export async function openPageCamera(port: number, manifest: Manifest, size: { width: number; height: number }): Promise<Camera> {
   buildPage();
-  const bot = await connectBot({ host: "127.0.0.1", port, username: VIEWER_PLAYER });
+  // (what the server sends only as one joins, kept for the viewer: as a bot's owner does, index.js rememberWorld)
+  const viewerPackage = load(join(VIEWER_DIR, "index.js")) as { rememberWorld(bot: Bot): void };
+  const bot = await connectBot({ host: "127.0.0.1", port, username: VIEWER_PLAYER, prepare: (made) => {
+    viewerPackage.rememberWorld(made);
+  } });
   bot.physicsEnabled = false;
   await bot.waitForChunksToLoad();
   const { readGameData } = load(join(VIEWER_DIR, "lib", "gameData.js")) as { readGameData: (dir: string) => Record<string, unknown> };

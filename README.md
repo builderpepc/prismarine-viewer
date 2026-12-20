@@ -367,6 +367,17 @@ Minecraft 26.1.2 (the class, shader or data file is named in the code):
   half and half, stopped by what blocks light but bedrock) and only on a pyramid (`updateBase`), drawn as
   `BeaconRenderer` draws it: a solid beam turning with the world's age and a faint glow about it, the texture
   running up both, wider far off.
+- **Maps in item frames**: the map's picture from the colours the server sends (`MapColor.getColorFromPackedId`,
+  as the models file has every colour), turned with the frame, in the larger frame the game puts about a map, a
+  glow frame's at block light 13; a map the client has no data for is drawn as the item. (Markers are not drawn.)
+  The server sends a framed map's picture once, as the bot joins or first comes near it: to have it in a viewer
+  started after the bot has joined, call `require('prismarine-viewer').rememberWorld(bot)` right after
+  `mineflayer.createBot`.
+- **End portals and gateways** (`viewer/lib/endPortal.js`): their surfaces as `rendertype_end_portal` draws them,
+  the end sky and fifteen (a gateway sixteen) layers of stars projected on the screen, each turned, scaled and
+  drifting with the game time in its own colour; a portal's top and bottom, a gateway's faces not against a whole
+  block. (The beam a new gateway sends up in its first ten seconds, and after it sends something through, is not
+  drawn.)
 - **End crystals** bob and spin by their own clock (`EndCrystalModel`), without their base where they have none,
   and draw their beam to the block they aim at (`EnderDragonRenderer.submitCrystalBeams`).
 - **Arrows and bee stingers stuck in players** (`StuckInBodyLayer`): as many as their metadata counts, each in a

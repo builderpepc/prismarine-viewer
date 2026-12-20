@@ -207,6 +207,39 @@ public final class ModelDumper {
                     dumper.problems.add(key + ": " + problem);
                 }
             }
+            // An item frame holding a map the client has the data of: the larger frame ItemFrameRenderer draws about a
+            // map (its map, a picture of the map's own, is left out: the viewer draws it from the map's colours)
+            for (String frame : new String[] {"item_frame", "glow_item_frame"}) {
+                String key = frame + "#map";
+                try {
+                    net.minecraft.world.level.saveddata.maps.MapId mapId = new net.minecraft.world.level.saveddata.maps.MapId(31999);
+                    minecraft.level.overrideMapData(mapId, net.minecraft.world.level.saveddata.maps.MapItemSavedData.createForClient((byte) 0, false, minecraft.level.dimension()));
+                    // (facing south, a yaw of 0, as the frames' own entries are asked for: models.ts)
+                    CompoundTag tag = TagParser.parseCompoundFully("{Facing:3b}");
+                    tag.putString("id", "minecraft:" + frame);
+                    Entity entity = EntityType.loadEntityRecursive(tag, dumper.level, EntitySpawnReason.LOAD, loaded -> loaded);
+                    net.minecraft.world.item.ItemStack map = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FILLED_MAP);
+                    map.set(net.minecraft.core.component.DataComponents.MAP_ID, mapId);
+                    ((net.minecraft.world.entity.decoration.ItemFrame) entity).setItem(map, false);
+                    JsonObject framed = dumper.entity(key, entity);
+                    JsonArray kept = new JsonArray();
+                    framed.getAsJsonArray("layers").forEach(layer -> {
+                        if (!layer.getAsJsonObject().get("rt").getAsString().startsWith("text")) {
+                            kept.add(layer);
+                        }
+                    });
+                    framed.add("layers", kept);
+                    entities.add(key, framed);
+                } catch (Throwable problem) {
+                    dumper.problems.add(key + ": " + problem);
+                }
+            }
+            // The colours of a map's bytes (MapColor.getColorFromPackedId: ARGB, 0 for none), by byte
+            JsonArray mapColours = new JsonArray();
+            for (int packed = 0; packed < 256; packed++) {
+                mapColours.add(net.minecraft.world.level.material.MapColor.getColorFromPackedId(packed));
+            }
+            file.add("mapColours", mapColours);
             file.add("skulls", dumper.skulls());
             file.add("stuck", dumper.stuck());
             file.add("equipment", dumper.equipment());

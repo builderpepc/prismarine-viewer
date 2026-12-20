@@ -8,6 +8,7 @@ const { signTextGroup, showOutlines, disposeSignText, isSign } = require('./sign
 const { plain } = require('./plainNbt')
 const { getItemMesh } = require('./entity/Item')
 const { BeaconBeam } = require('./beacon')
+const { PortalSurface, FACES } = require('./endPortal')
 
 // The blocks whose look depends on what their block entity holds: signs (their text), banners (their patterns),
 // campfires (what cooks on them), players' heads (whose skin)
@@ -56,7 +57,8 @@ const BLOCK_ENTITY_NAMES = new Set([
   'blue_shulker_box', 'brown_shulker_box', 'green_shulker_box', 'red_shulker_box', 'black_shulker_box',
   'campfire', 'soul_campfire',
   // (the beacon itself is a block the mesher draws: here, its beam)
-  'beacon'
+  'beacon',
+  'end_portal', 'end_gateway'
 ])
 
 const COLOURS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black']
@@ -67,6 +69,9 @@ for (const wood of SIGN_WOODS) {
   BLOCK_ENTITY_NAMES.add(`${wood}_sign`)
   BLOCK_ENTITY_NAMES.add(`${wood}_wall_sign`)
 }
+
+// The block beside another across each of its faces
+const FACE_STEPS = { down: [0, -1, 0], up: [0, 1, 0], north: [0, 0, -1], south: [0, 0, 1], west: [-1, 0, 0], east: [1, 0, 0] }
 
 // Whether a block is drawn (wholly or in part) as a block entity: one of the shapes written out below,
 // or any block the game's own models (gameModels.js) have a block entity renderer's drawing of
@@ -307,6 +312,15 @@ class BlockEntities {
     // heads, bells, pots, hanging signs, books, and the shapes below as the game has them)
     const states = {}
     for (const [key, value] of Object.entries(properties ?? {})) states[key] = String(value)
+    if (blockName === 'end_portal' || blockName === 'end_gateway') {
+      const surface = new PortalSurface(blockName, this.version)
+      surface.position.set(pos.x, pos.y, pos.z)
+      surface.blockName = blockName
+      surface.portalSurface = surface
+      surface.lightAt = { x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 }
+      this._add(pos, posKey, surface)
+      return
+    }
     if (blockName === 'beacon') {
       const beam = new BeaconBeam(this.version)
       beam.position.set(pos.x, pos.y, pos.z)
@@ -486,6 +500,24 @@ class BlockEntities {
       const { x, y, z } = group.position
       const distance = Math.hypot(camera.x - (x + 0.5), camera.z - (z + 0.5))
       group.beam.show(beamAt(x, y, z)?.sections, time, Math.max(1, distance / 96))
+    }
+  }
+
+  // Draw end portals' and gateways' surfaces at the world's age; a gateway shows each face not against a whole
+  // block (`shapesAt(x, y, z)`: World.shapesAt's answer, null while not known)
+  showPortals (shapesAt) {
+    const age = this.still ? this.gameTime : this.gameTime + (performance.now() - this.toldAt) / 50
+    for (const group of Object.values(this.meshes)) {
+      const surface = group.portalSurface
+      if (!surface) continue
+      surface.setGameTime(age)
+      if (surface.portal) continue
+      const { x, y, z } = group.position
+      surface.showFaces(FACES.filter((face) => {
+        const [dx, dy, dz] = FACE_STEPS[face]
+        const shapes = shapesAt(x + dx, y + dy, z + dz)
+        return !(shapes?.length === 1 && shapes[0].join() === '0,0,0,1,1,1')
+      }))
     }
   }
 

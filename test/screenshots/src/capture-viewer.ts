@@ -168,7 +168,12 @@ function entitiesNear(bot: Bot, position: Vec3): number {
 
 /** Join a server and attach the viewer's renderer to the bot, set up as the manifest says. */
 export async function openViewerCamera(port: number, manifest: Manifest, size: { width: number; height: number }, name: string = VIEWER_PLAYER): Promise<ViewerCamera> {
-  const bot = await connectBot({ host: "127.0.0.1", port, username: name });
+  const load = createRequire(join(VIEWER_DIR, "index.js"));
+  // (what the server sends only as one joins, kept for the viewer: as a bot's owner does, index.js rememberWorld)
+  const viewerPackage = load(join(VIEWER_DIR, "index.js")) as { rememberWorld(bot: Bot): void };
+  const bot = await connectBot({ host: "127.0.0.1", port, username: name, prepare: (made) => {
+    viewerPackage.rememberWorld(made);
+  } });
   if (bot.game.levelType !== "flat" && bot.game.dimension === "overworld") {
     // A camera tells the renderer whether the world is flat from this; the scene world is. (Not its nether or
     // end, where a camera that was there last logs in again.)
@@ -177,7 +182,6 @@ export async function openViewerCamera(port: number, manifest: Manifest, size: {
   // A spectator hangs where it is put; mineflayer's physics would let it fall.
   bot.physicsEnabled = false;
   await bot.waitForChunksToLoad();
-  const load = createRequire(join(VIEWER_DIR, "index.js"));
   const { WorldView } = load(join(VIEWER_DIR, "viewer/lib/worldView.js")) as WorldViewApi;
   const environment = load(join(VIEWER_DIR, "viewer/lib/environment.js")) as { moonPhaseAt(moon: unknown, worldAge: number): unknown };
   const moon = readData("timeline/moon.json");

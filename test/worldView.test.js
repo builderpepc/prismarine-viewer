@@ -286,3 +286,25 @@ describe("a minecart's block, primed TNT's (AbstractMinecart.getDisplayBlockStat
     expect(look('tnt').block_state).toBe(registry.blocksByName.tnt.defaultState)
   })
 })
+
+describe('maps (ClientboundMapItemDataPacket)', () => {
+  const { rememberMaps } = require('../viewer/lib/worldView')
+
+  test('kept on the bot from the first packet, each patch laid where it says', () => {
+    const bot = {}
+    expect(rememberMaps(bot, { itemDamage: 3, columns: 0 })).toBe(3)
+    expect(bot.viewerMaps.get(3).every((byte) => byte === 0)).toBe(true)
+    // (a patch two wide and three high at (5, 7), row by row)
+    rememberMaps(bot, { itemDamage: 3, columns: 2, rows: 3, x: 5, y: 7, data: [1, 2, 3, 4, 5, 6] })
+    const colors = bot.viewerMaps.get(3)
+    expect([colors[5 + 7 * 128], colors[6 + 7 * 128], colors[5 + 8 * 128], colors[6 + 9 * 128]]).toEqual([1, 2, 3, 6])
+    expect(colors[7 + 7 * 128]).toBe(0)
+  })
+
+  test("a framed map's id comes with the frame's item", () => {
+    const registry = require('minecraft-data')('26.1')
+    const keys = registry.entitiesByName.item_frame.metadataKeys
+    const item = { itemCount: 1, itemId: registry.itemsByName.filled_map.id, components: [{ type: 'map_id', data: 42 }] }
+    expect(entityLook(registry, { name: 'item_frame', metadata: keys.map((key) => key === 'item' ? item : undefined) })).toMatchObject({ frameItem: 'filled_map', frameLook: { map: 42 } })
+  })
+})

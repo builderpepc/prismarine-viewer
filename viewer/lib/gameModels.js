@@ -311,6 +311,8 @@ function trimPicture (version, layerType, pattern, palette) {
     key: `trim:${version}:${layerType}:${pattern}:${palette}`,
     from: done => loadPixels(`${folder}/entity/${layerType}/${pattern}.png`, picture => {
       loadPixels(`${folder}/color_palettes/trim_palette.png`, from => loadPixels(`${folder}/color_palettes/${palette}.png`, to => {
+        // (where a picture is not there, a trim of nothing)
+        if (!picture || !from || !to) return done(new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat))
         done(new THREE.DataTexture(swapPalette(picture.data, from.data, to.data), picture.width, picture.height, THREE.RGBAFormat))
       }))
     })

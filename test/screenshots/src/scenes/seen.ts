@@ -548,4 +548,74 @@ const crystals: Scene = {
   },
 };
 
-export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals];
+/**
+ * End portals and an end gateway: a stronghold's portal in its frame, lit, and a gateway in its bedrock, open above
+ * and below and on two sides. Their stars are projected on the screen and drift with the game time.
+ */
+const portals: Scene = {
+  name: "portals",
+  tags: ["blocks", ...LATE],
+  build(builder) {
+    builder.fill([-8, -1, -6], [8, -1, 8], "smooth_stone");
+    for (const [x, z, facing] of [[-4, 1, "south"], [-3, 1, "south"], [-2, 1, "south"], [-4, 5, "north"], [-3, 5, "north"], [-2, 5, "north"], [-5, 2, "east"], [-5, 3, "east"], [-5, 4, "east"], [-1, 2, "west"], [-1, 3, "west"], [-1, 4, "west"]] as const) {
+      builder.set([x, 0, z], `end_portal_frame[facing=${facing},eye=true]`);
+    }
+    builder.fill([-4, 0, 2], [-2, 0, 4], "end_portal");
+    builder.fill([3, 2, 2], [3, 2, 4], "bedrock");
+    // (long since made: a gateway's first 200 ticks it sends a beam up, TheEndGatewayBlockEntity.isSpawning)
+    builder.set([3, 3, 3], "end_gateway{Age:1000L}");
+    builder.set([3, 3, 2], "bedrock");
+    builder.set([3, 3, 4], "bedrock");
+    builder.view("front", [0, 3.5, -5], [0, 0.5, 3]);
+    builder.view("down", [-3, 4, 0.5], [-3, 0, 3]);
+    builder.view("gateway", [5.5, 3.6, 1.2], [3.5, 3.5, 3.5]);
+    builder.view("night", [0, 3.5, -5], [0, 0.5, 3], { time: 18000 });
+  },
+};
+
+/**
+ * Maps in frames: one of every map colour at each of its four brightnesses (two pixels a colour across, a quarter
+ * of the map down for each brightness, the first colour none: see-through), one with a shape whose way up shows and
+ * a corner left empty, turned in its frame, the same in a glow frame and in an invisible one, and a map the client
+ * has no data for (drawn as the item).
+ */
+const maps: Scene = {
+  name: "maps",
+  tags: ["entities", ...LATE],
+  build(builder) {
+    builder.fill([-8, -1, -6], [8, -1, 6], "smooth_stone");
+    builder.fill([-7, 0, 3], [7, 3, 3], "spruce_planks");
+    const palette = new Uint8Array(128 * 128);
+    for (let z = 0; z < 128; z++) {
+      for (let x = 0; x < 128; x++) {
+        palette[x + z * 128] = (Math.floor(x / 2) << 2) | Math.floor(z / 32);
+      }
+    }
+    builder.map(9001, palette);
+    // (an arrow pointing up and right: grass green on a light ground, a quarter of it empty)
+    const shape = new Uint8Array(128 * 128);
+    for (let z = 0; z < 128; z++) {
+      for (let x = 0; x < 128; x++) {
+        const corner = x < 40 && z > 88;
+        const arrow = (x > 60 && x < 76 && z > 24) || (z >= 24 && z < 40 && x > 50 && x < 110) || (Math.abs(x - 68) < 120 - z && z < 24 && z > 4 && x > 40);
+        shape[x + z * 128] = corner ? 0 : arrow ? (1 << 2) | 2 : (2 << 2) | 1;
+      }
+    }
+    builder.map(9002, shape);
+    const frame = (kind: string, x: number, y: number, id: number, extra = ""): void => {
+      builder.summonRaw(kind, [x, y, 2], `{Facing:2b,Fixed:1b,Invulnerable:1b,Item:{id:"minecraft:filled_map",count:1,components:{"minecraft:map_id":${id}}}${extra}}`);
+    };
+    frame("item_frame", -5, 1, 9001);
+    frame("item_frame", -3, 1, 9002);
+    frame("item_frame", -1, 1, 9002, ",ItemRotation:1b");
+    frame("glow_item_frame", 1, 1, 9002, ",ItemRotation:3b");
+    frame("item_frame", 3, 1, 9002, ",Invisible:1b");
+    frame("item_frame", 5, 1, 9099);
+    builder.view("front", [0, 1.6, -4], [0, 1.4, 3]);
+    builder.view("palette", [-5, 1.5, 0.6], [-5, 1.5, 3]);
+    builder.view("turned", [-2, 1.5, 0.3], [-2, 1.5, 3]);
+    builder.view("night", [0, 1.6, -4], [0, 1.4, 3], { time: 18000 });
+  },
+};
+
+export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps];

@@ -644,6 +644,7 @@ class Viewer {
     emitter.on('blockBreak', ({ pos, stateId }) => this.particles?.destroyBlock(pos, stateId))
     emitter.on('entityEvent', ({ id, name, event, item, yaw, pitch, explosions }) => this.particles?.entityEvent(event, name, () => this.entityBox(id), { item, yaw, pitch, explosions }))
     emitter.on('elderGuardian', () => this.elderGuardian())
+    emitter.on('map', ({ id, colors }) => this.entities.setMap(id, colors))
     emitter.on('tickingState', ({ rate = 20, frozen = false } = {}) => { this.ticking = { rate, frozen } })
 
     emitter.on('loadChunk', ({ x, z, chunk }) => {
@@ -704,6 +705,7 @@ class Viewer {
     this.placeFaces()
     this.world.blockEntities.animate((x, y, z) => this.nearestPlayer(x, y, z))
     this.world.blockEntities.showBeams((x, y, z) => this.world.asked?.beamAt(x, y, z) ?? null, this.camera.position)
+    this.world.blockEntities.showPortals((x, y, z) => this.world.asked?.shapesAt(x, y, z) ?? null)
     // (the glint runs with the time the game has run, times its speed, 0.5 by default; a still picture holds it)
     animateGlint(this.entities.stillItems ? 0 : performance.now() * 0.5 * 8)
     this.world.blockEntities.nearCamera(this.camera.position)

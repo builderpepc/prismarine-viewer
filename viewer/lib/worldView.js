@@ -119,6 +119,9 @@ function entityLook (registry, entity) {
       if (frameItem) {
         frameGlint = slotGlint(value)
         frameLook = slotLook(value)
+        // (a filled map: which, for the map the client has under that id)
+        const mapId = frameItem === 'filled_map' ? (Array.isArray(value.components) ? value.components : []).find((component) => component.type === 'map_id')?.data : undefined
+        if (typeof mapId === 'number') frameLook = { ...frameLook, map: mapId }
       }
     }
   }
@@ -162,6 +165,32 @@ function rememberTicking (bot, packet) {
   if (bot.viewerTickingWatched || !bot._client) return
   bot.viewerTickingWatched = true
   bot._client.on('set_ticking_state', (state) => rememberTicking(bot, state))
+}
+
+/**
+ * Keep the maps the server sends on the bot, from the start (ClientboundMapItemDataPacket: a map's 128 by 128 colour
+ * bytes, a patch of them at a time; the client has a map from its first packet, colours or none). With a packet,
+ * take it in and return its map's id; with none, begin listening, as soon as the bot is made: the server sends a
+ * framed map's data whether a viewer is there or not.
+ */
+function rememberMaps (bot, packet) {
+  if (packet) {
+    const id = packet.itemDamage ?? packet.mapId
+    const maps = (bot.viewerMaps ??= new Map())
+    let colors = maps.get(id)
+    if (!colors) maps.set(id, colors = new Uint8Array(128 * 128))
+    const columns = packet.columns ?? 0
+    // (MapItemSavedData.MapPatch.applyToMap)
+    if (columns > 0 && packet.data) {
+      for (let x = 0; x < columns; x++) {
+        for (let z = 0; z < packet.rows; z++) colors[packet.x + x + (packet.y + z) * 128] = packet.data[x + z * columns]
+      }
+    }
+    return id
+  }
+  if (bot.viewerMapsWatched || !bot._client) return
+  bot.viewerMapsWatched = true
+  bot._client.on('map', (map) => rememberMaps(bot, map))
 }
 
 // The explosions of a firework rocket in flight, from the item its metadata carries (the fireworks component):
@@ -686,6 +715,12 @@ class WorldView extends EventEmitter {
           // (mineflayer has told of it already: what block it is, now)
           if (bot.entities[packet.entityId]?.name === 'falling_block') send({ id: packet.entityId, blockState: packet.objectData })
         },
+        // a map's colours, or a patch of them (rememberMaps): the whole map, as it now is
+        map: (packet) => {
+          const id = (bot.viewerMapsWatched ? packet.itemDamage ?? packet.mapId : rememberMaps(bot, packet))
+          const colors = bot.viewerMaps?.get(id)
+          if (colors) worldView.emitter.emit('map', { id, colors: Array.from(colors) })
+        },
         login: (packet) => worldView.seedFrom(bot, packet),
         respawn: (packet) => worldView.seedFrom(bot, packet)
       }
@@ -698,6 +733,7 @@ class WorldView extends EventEmitter {
     if (seed !== undefined) this.emitter.emit('biomeSeed', { hashedSeed: String(seed) })
     if (typeof bot.viewerSeaLevel === 'number') this.emitter.emit('seaLevel', { seaLevel: bot.viewerSeaLevel })
     if (bot.viewerTicking) this.emitter.emit('tickingState', bot.viewerTicking)
+    for (const [id, colors] of bot.viewerMaps ?? []) this.emitter.emit('map', { id, colors: Array.from(colors) })
 
     for (const id in bot.entities) {
       const e = bot.entities[id]
@@ -968,4 +1004,4 @@ class WorldView extends EventEmitter {
   }
 }
 
-module.exports = { shownItem, droppedItem, entityLook, bedFacing, swingPace, serverParticle, rememberTicking, lookUpProfile, withKnownProfile, knownProfiles, entityNameTag, defaultSkin, WorldView, lightSections }
+module.exports = { shownItem, droppedItem, entityLook, bedFacing, swingPace, serverParticle, rememberTicking, rememberMaps, lookUpProfile, withKnownProfile, knownProfiles, entityNameTag, defaultSkin, WorldView, lightSections }

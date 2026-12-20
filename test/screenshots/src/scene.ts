@@ -123,11 +123,18 @@ export class SceneBuilder {
   readonly views: View[] = [];
   /** Where every entity the scene summons stands (world coordinates). */
   readonly entities: Point[] = [];
+  /** Maps the scene's frames hold, written into the saved world (no command makes one): id -> 128 by 128 colour bytes. */
+  readonly maps = new Map<number, Uint8Array>();
 
   constructor(
     readonly scene: Scene,
     readonly origin: Point,
   ) {}
+
+  /** A map, by its colour bytes (row by row, MapColor's id times four plus its brightness), for a `filled_map` of that id. */
+  map(id: number, colors: Uint8Array): void {
+    this.maps.set(id, colors);
+  }
 
   /** A relative point in world coordinates. */
   at(point: Point): Point {
