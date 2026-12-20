@@ -1045,9 +1045,8 @@ function matchProperties (block, properties) {
  */
 function particleOf (world, blocksStates, stateId, x, y, z) {
   if (!blocksStates) return null
-  const block = world.blockCache?.[stateId] ?? world.blocksByStateId?.[stateId]
+  const block = world.blockOfStateId?.(stateId)
   if (!block || block.name === 'air' || block.name === 'cave_air' || block.name === 'void_air' || block.name === 'moving_piston') return false
-  if (!block.getProperties) block.getProperties = () => ({})
   const texture = getModelVariants(block, blocksStates).slots[0]?.[0]?.model?.textures?.particle
   if (!texture) return false
   const biome = world.biomeNameAt?.(x, y, z)
@@ -1057,6 +1056,37 @@ function particleOf (world, blocksStates, stateId, x, y, z) {
   // (and its boxes, which it breaks over: its collision boxes, the whole block for one with none)
   const shapes = block.shapes?.length > 0 ? block.shapes : [[0, 0, 0, 1, 1, 1]]
   return { name: block.name, sprite: [texture.u, texture.u + texture.su, texture.v, texture.v + texture.sv], tint: [...tint], translucent: isTranslucentTexture(world, texture), shapes }
+}
+
+// The default colours of the tints a block has where no world is asked (BlockTintSource.color: a block drawn by
+// an entity, a display's): GrassColor.getDefaultColor (the grass colour map at temperature 0.5 and downfall 1),
+// FoliageColor.FOLIAGE_DEFAULT, the dry foliage's, water's
+const DEFAULT_TINTS = { grass: [0x7c / 255, 0xbd / 255, 0x6b / 255], foliage: [0x48 / 255, 0xb5 / 255, 0x18 / 255], dryFoliage: [0x5c / 255, 0x3c / 255, 0x32 / 255], water: [0x3f / 255, 0x76 / 255, 0xe4 / 255] }
+
+/**
+ * A block state's model as an entity draws it (a block display's, a falling block's): the faces of the first
+ * option of each of its parts, as the mesher prepares them, in blocks from the block's corner. Each face:
+ * { positions: [12], uvs: [8], tint: [r, g, b] (its tint layer's default colour, white for none), translucent,
+ * otherDiagonal }. Null where the block states are not loaded yet, [] for a state with nothing to draw.
+ */
+function blockModelFaces (world, blocksStates, stateId) {
+  if (!blocksStates) return null
+  const block = world.blockOfStateId?.(stateId)
+  if (!block) return []
+  const faces = []
+  for (const slot of getModelVariants(block, blocksStates).slots) {
+    const variant = slot[0]
+    if (!variant?.model?.elements) continue
+    for (const face of prepareFaces(world, block, variant)) {
+      let tint = WHITE
+      if (face.tintindex !== undefined) {
+        const source = tintSource(block.name, block.getProperties())
+        tint = Array.isArray(source) ? source : DEFAULT_TINTS[source] ?? WHITE
+      }
+      faces.push({ positions: face.positions, uvs: face.uvs, tint: [...tint], translucent: !!face.translucent, otherDiagonal: !!face.otherDiagonal })
+    }
+  }
+  return faces
 }
 
 // The models a block state may be drawn with: { slots, multipart }. A slot is a list of weighted
@@ -1082,4 +1112,4 @@ function getModelVariants (block, blockStates) {
   return { slots: [], multipart: false }
 }
 
-module.exports = { getSectionGeometry, particleOf, cardinalShade, CARDINAL, rescaleRotation, insetUv, fluidFlow, ownFluidHeight, elemFaces, wholeSixteenths, lightingCorners }
+module.exports = { getSectionGeometry, particleOf, blockModelFaces, cardinalShade, CARDINAL, rescaleRotation, insetUv, fluidFlow, ownFluidHeight, elemFaces, wholeSixteenths, lightingCorners }

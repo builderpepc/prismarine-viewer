@@ -12,7 +12,7 @@ if (!global.self) {
 
 const { Vec3 } = require('vec3')
 const { World } = require('./world')
-const { getSectionGeometry, particleOf } = require('./models')
+const { getSectionGeometry, particleOf, blockModelFaces } = require('./models')
 const { lazyJson } = require('./lazyJson')
 const { answer } = require('./askedWorld')
 const { animateAround } = require('./ambient')
@@ -188,7 +188,7 @@ self.onmessage = ({ data }) => {
     }
   } else if (data.type === 'question') {
     // from a viewer with no world of its own (askedWorld.js)
-    if (world) postMessage({ type: 'answer', ...answer(world, data.question, (stateId, x, y, z) => particleOf(world, blocksStates, stateId, x, y, z)) })
+    if (world) postMessage({ type: 'answer', ...answer(world, data.question, (stateId, x, y, z) => particleOf(world, blocksStates, stateId, x, y, z), (stateId) => blockModelFaces(world, blocksStates, stateId)) })
   } else if (data.type === 'near') {
     near = data
   } else if (data.type === 'chunk') {

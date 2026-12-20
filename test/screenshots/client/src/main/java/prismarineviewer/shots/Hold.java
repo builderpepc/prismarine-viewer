@@ -22,7 +22,8 @@ import net.minecraft.world.entity.HumanoidArm;
  * {@code age} (ticks: the sway of idle arms; 1 when not named), {@code attack} (attackTime of a swing)
  * with {@code attackArm}, {@code hurt}, {@code death} (ticks since), {@code walk: [position, speed]},
  * {@code lid} (0..1: chests and shulker boxes), {@code bell: [ticks, direction]}, {@code pot} (0..1),
- * {@code book: [time, flip, open, turn]}. {@code names}: draw name tags, with the rest of the HUD still hidden.
+ * {@code book: [time, flip, open, turn]}, {@code arrows}, {@code stingers} and {@code stuckId} (what is stuck in a player,
+ * and the id its places are seeded by). {@code names}: draw name tags, with the rest of the HUD still hidden.
  */
 public final class Hold {
     private static JsonObject held = new JsonObject();
@@ -44,7 +45,14 @@ public final class Hold {
     }
 
     public static void entity(EntityRenderState state) {
-        if (Boolean.getBoolean("shots.animateTextures") || !(state instanceof LivingEntityRenderState living)) {
+        if (Boolean.getBoolean("shots.animateTextures")) {
+            return;
+        }
+        // (an end crystal's clock starts where the client picks at random, EndCrystal.time: held at the age, 1 when not named)
+        if (state instanceof net.minecraft.client.renderer.entity.state.EndCrystalRenderState crystal) {
+            crystal.ageInTicks = held.has("age") ? number("age") : 1.0F;
+        }
+        if (!(state instanceof LivingEntityRenderState living)) {
             return;
         }
         living.ageInTicks = held.has("age") ? number("age") : 1.0F;
@@ -52,6 +60,18 @@ public final class Hold {
         // ids being those of whichever session the server is in, which the viewer's need not be)
         if (living instanceof PhantomRenderState phantom) {
             phantom.flapTime = living.ageInTicks;
+        }
+        // (what is stuck in a player: how many arrows and stingers, and the id that places them, StuckInBodyLayer's seed)
+        if (living instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState avatar) {
+            if (held.has("arrows")) {
+                avatar.arrowCount = held.get("arrows").getAsInt();
+            }
+            if (held.has("stingers")) {
+                avatar.stingerCount = held.get("stingers").getAsInt();
+            }
+            if (held.has("stuckId")) {
+                avatar.id = held.get("stuckId").getAsInt();
+            }
         }
         if (held.has("hurt")) {
             living.hasRedOverlay = held.get("hurt").getAsBoolean();

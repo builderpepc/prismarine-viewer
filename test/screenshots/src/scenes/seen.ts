@@ -303,7 +303,7 @@ const sleepers: Scene = {
   },
 };
 
-/** Bodies that do not stand: mannequins swimming on land and in water, gliding, and asleep with no bed. */
+/** Bodies that do not stand: mannequins swimming on land and in water, gliding, and asleep with no bed; and one standing, stuck with arrows and stingers. */
 const bodies: Scene = {
   name: "bodies",
   tags: ["entities", "players", "poses", ...LATE],
@@ -316,6 +316,8 @@ const bodies: Scene = {
     builder.summonRaw("mannequin", [0.5, 2, 0.5], `{${still},pose:"fall_flying",FallFlying:1b,Rotation:[180f,25f],equipment:{chest:{id:"minecraft:elytra",count:1}}}`);
     builder.summonRaw("mannequin", [3.5, 0, 0.5], `{${still},pose:"sleeping",Rotation:[120f,0f]}`);
     builder.summonRaw("mannequin", [7.5, -0.6, 0.5], `{${still},pose:"swimming",Rotation:[150f,-30f]}`);
+    // one standing, for what sticks in a body (the views' hold: how many arrows and stingers, and the id that places them)
+    builder.summonRaw("mannequin", [-7.5, 0, 4.5], `{${still},Rotation:[160f,0f]}`);
     // (the swim comes on over ten ticks, and gliding tips the body over as many)
     const settled = { tick: 20 };
     builder.view("front", [0.5, 2.5, -6], [0.5, 0.6, 0.5], settled);
@@ -324,6 +326,8 @@ const bodies: Scene = {
     builder.view("near-sleeper", [3.5, 1.8, -1.8], [3.5, 0.2, 0.5], settled);
     builder.view("in-water", [7.5, 1.4, -2.5], [7.5, -0.4, 0.5], settled);
     builder.view("side", [-8, 2, 0.5], [0, 0.6, 0.5], settled);
+    builder.view("stuck", [-7.5, 1.6, 2.2], [-7.5, 1, 4.5], { ...settled, hold: { arrows: 6, stingers: 4, stuckId: 7 } });
+    builder.view("stuck-back", [-7, 1.8, 6.8], [-7.5, 1, 4.5], { ...settled, hold: { arrows: 6, stingers: 4, stuckId: 7 } });
   },
 };
 
@@ -447,4 +451,101 @@ const heads: Scene = {
   },
 };
 
-export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads];
+/** Display entities (blocks, items, text) as placed, turned, scaled and lit, and a block falling. */
+const displays: Scene = {
+  name: "displays",
+  tags: ["entities", ...LATE],
+  build(builder) {
+    builder.fill([-8, -1, -6], [8, -1, 6], "smooth_stone");
+    builder.fill([-8, 0, 4], [8, 4, 4], "polished_andesite");
+    const transform = (translation: string, left: string, scale: string, right = "[0f,0f,0f,1f]"): string => `transformation:{translation:${translation},left_rotation:${left},scale:${scale},right_rotation:${right}}`;
+    // blocks: a plain one, a turned and scaled one, stairs, grass (tinted), glass
+    builder.summonRaw("block_display", [-6, 0, 0], '{block_state:{Name:"minecraft:stone"}}');
+    builder.summonRaw("block_display", [-4, 0, 0], `{block_state:{Name:"minecraft:oak_stairs",Properties:{facing:"east",half:"bottom",shape:"straight"}},${transform("[0f,0f,0f]", "[0f,0.3826834f,0f,0.9238795f]", "[0.8f,1.2f,0.8f]")}}`);
+    builder.summonRaw("block_display", [-2, 0, 0], '{block_state:{Name:"minecraft:grass_block",Properties:{snowy:"false"}},Rotation:[30f,0f]}');
+    builder.summonRaw("block_display", [0, 0, 0], `{block_state:{Name:"minecraft:red_stained_glass"},${transform("[0f,0.25f,0f]", "[0f,0f,0f,1f]", "[1f,0.5f,1f]")}}`);
+    // items: as they are, fixed, on the ground, in a gui
+    builder.summonRaw("item_display", [2.5, 0.5, 0.5], '{item:{id:"minecraft:diamond_sword",count:1}}');
+    builder.summonRaw("item_display", [4, 0.5, 0.5], '{item:{id:"minecraft:apple",count:1},item_display:"fixed"}');
+    builder.summonRaw("item_display", [5.5, 0.5, 0.5], '{item:{id:"minecraft:oak_log",count:1},item_display:"gui",Rotation:[45f,0f]}');
+    builder.summonRaw("item_display", [7, 0.5, 0.5], '{item:{id:"minecraft:shield",count:1,components:{"minecraft:base_color":"blue"}},item_display:"ground"}');
+    // text: plain on the default background, wrapped and aligned left with a shadow, coloured on a coloured
+    // background, turned to the camera, and lit as by day in the dark under a roof
+    builder.summonRaw("text_display", [-5, 2, 3.4], '{text:"Hello, world",Rotation:[180f,0f]}');
+    builder.summonRaw("text_display", [-1, 1.5, 3.4], '{text:"A longer line of text that wraps at a narrow width",line_width:80,alignment:"left",shadow:1b,Rotation:[180f,0f]}');
+    builder.summonRaw("text_display", [3, 2, 3.4], '{text:{text:"Red ",color:"red",bold:true,extra:[{text:"and blue",color:"blue",italic:true}]},background:-16744320,Rotation:[180f,0f]}');
+    builder.summonRaw("text_display", [6, 2.5, 1], '{text:"To the camera",billboard:"center",text_opacity:200,default_background:1b}');
+    builder.fill([-8, 3, -6], [-3, 3, -2], "stone");
+    builder.summonRaw("block_display", [-6, 0, -4], '{block_state:{Name:"minecraft:gold_block"},brightness:{block:15,sky:15}}');
+    builder.summonRaw("block_display", [-4.5, 0, -4], '{block_state:{Name:"minecraft:gold_block"}}');
+    // a block falling, held where it is by the frozen world; primed TNT, far from going off; an enderman carrying
+    // a block
+    builder.summonRaw("falling_block", [1.5, 1, -3.5], '{BlockState:{Name:"minecraft:sand"},NoGravity:1b,Time:1}');
+    builder.summonRaw("tnt", [3.5, 0, -3.5], "{fuse:200,NoGravity:1b}");
+    builder.summonRaw("enderman", [6, 0, -3], '{NoAI:1b,Silent:1b,Rotation:[200f,0f],carriedBlockState:{Name:"minecraft:grass_block",Properties:{snowy:"false"}}}');
+    // minecarts with their blocks: their kind's, raised as their kind's, and one of its own, raised further
+    builder.fill([8, -1, -8], [13, -1, -3], "smooth_stone");
+    builder.summonRaw("furnace_minecart", [8.5, 0, -5.5], "{Rotation:[30f,0f]}");
+    builder.summonRaw("hopper_minecart", [10, 0, -5.5], "{Rotation:[0f,0f]}");
+    builder.summonRaw("minecart", [11.5, 0, -5.5], '{Rotation:[90f,0f],DisplayState:{Name:"minecraft:oak_stairs",Properties:{facing:"east"}},DisplayOffset:10}');
+    // (a display has no look till the client has ticked it once, Display.tick: a tick or two, then frozen again)
+    const ticked = { tick: 2 };
+    builder.view("front", [0, 2, -7], [0, 1, 1], ticked);
+    builder.view("blocks", [-3, 1.8, -3], [-3, 0.5, 0.5], ticked);
+    builder.view("items", [5, 1.3, -1.5], [5, 0.6, 0.5], ticked);
+    builder.view("texts", [0.5, 2, -1], [0.5, 1.9, 3.4], ticked);
+    builder.view("under-roof", [-4, 1.6, -7], [-5, 0.5, -4], ticked);
+    builder.view("tnt-enderman", [4.5, 2.2, -7], [5, 1.2, -3], ticked);
+    builder.view("minecarts", [10, 2.4, -9], [10, 0.4, -5.5], ticked);
+  },
+};
+
+/**
+ * Beacons' beams: one coloured by the glass above it (white from the beacon, red, then red and blue half and half),
+ * one white on a pyramid of two layers, one stopped by a block, one on no pyramid. A beacon works its beam out as
+ * the world ticks (its levels every 80 ticks): the views let two hundred ticks go by.
+ */
+const beacons: Scene = {
+  name: "beacons",
+  tags: ["blocks", ...LATE],
+  build(builder) {
+    builder.fill([-9, -1, -6], [9, -1, 8], "smooth_stone");
+    builder.fill([-4, -1, 1], [-2, -1, 3], "iron_block");
+    builder.set([-3, 0, 2], "beacon");
+    builder.set([-3, 3, 2], "red_stained_glass");
+    builder.set([-3, 6, 2], "blue_stained_glass_pane");
+    builder.fill([1, -1, 0], [5, -1, 4], "diamond_block");
+    builder.fill([2, 0, 1], [4, 0, 3], "gold_block");
+    builder.set([3, 1, 2], "beacon");
+    builder.fill([5, -1, -3], [7, -1, -1], "emerald_block");
+    builder.set([6, 0, -2], "beacon");
+    builder.set([6, 5, -2], "stone");
+    builder.set([-6, 0, -2], "beacon");
+    const ticked = { tick: 200 };
+    builder.view("front", [0, 3, -9], [0, 5, 2], ticked);
+    builder.view("near", [-3, 2.2, -1.5], [-3, 3, 2], ticked);
+    builder.view("up", [-1, 1.6, -0.5], [-3, 30, 2], ticked);
+    builder.view("from-above", [0, 24, -6], [0, 0, 2], ticked);
+  },
+};
+
+/**
+ * End crystals: one with its beam on a block (as over the dragon's fight), one without its base. The client starts
+ * each crystal's clock at random: the views hold their age.
+ */
+const crystals: Scene = {
+  name: "crystals",
+  tags: ["entities", ...LATE],
+  build(builder) {
+    builder.fill([-8, -1, -6], [8, -1, 8], "smooth_stone");
+    builder.set([3, 6, 4], "bedrock");
+    // (the target as the world has it, not from the scene's origin)
+    builder.summonRaw("end_crystal", [-2.5, 0, 2.5], `{beam_target:[I;${builder.at([3, 6, 4]).join(",")}],ShowBottom:1b}`);
+    builder.summonRaw("end_crystal", [2.5, 0, 0.5], "{ShowBottom:0b}");
+    builder.view("front", [0, 2.5, -6], [0, 2, 2]);
+    builder.view("later", [0, 2.5, -6], [0, 2, 2], { hold: { age: 37.5 } });
+    builder.view("along", [-5, 3, -2], [3, 6, 4], { hold: { age: 12 } });
+  },
+};
+
+export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals];

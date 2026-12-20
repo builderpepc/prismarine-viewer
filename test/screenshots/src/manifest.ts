@@ -35,6 +35,10 @@ export interface Hold {
   book?: [number, number, number, number];
   /** Name tags are drawn (they are not otherwise: the HUD is hidden). */
   names?: boolean;
+  /** Arrows and bee stingers stuck in players, and the id their places are seeded by (StuckInBodyLayer). */
+  arrows?: number;
+  stingers?: number;
+  stuckId?: number;
 }
 
 /** One picture: where the eye is, where it looks and in what conditions. */

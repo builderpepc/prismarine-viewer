@@ -1,11 +1,15 @@
 const THREE = require('three')
 const { boltGeometry, boltMaterial, Bolt } = require('./lightning')
+const { displayOrientation, displayTransformation, brightnessOverride, blockModelMesh, textDisplayMesh, ITEM_DISPLAYS } = require('./display')
+const { loadFont } = require('./gameFont')
 const TWEEN = require('@tweenjs/tween.js')
 
 const Entity = require('./entity/Entity')
 const { getItemMesh, animateItem } = require('./entity/Item')
 const { dispose3 } = require('./dispose')
-const { gameEntity, hasGameModel, gameModelFar, gameModelBox, variantNames, gameEntityMesh, poseGameModel, showSkinParts, hangCape, flapCape, rotateGameModelPart, faceGameModel, REST_AGE, withTexture, texturePath, saddle, wearOnBody } = require('./gameModels')
+const { javaRandom } = require('./blockRandom')
+const { loadTexture } = globalThis.isElectron ? require('./utils.electron.js') : require('./utils')
+const { gameData, buildLayers, gameEntity, gamePartCubes, hasGameModel, gameModelFar, gameModelBox, variantNames, gameEntityMesh, poseGameModel, showSkinParts, hangCape, flapCape, rotateGameModelPart, faceGameModel, REST_AGE, withTexture, texturePath, saddle, wearOnBody } = require('./gameModels')
 const { flameMesh, faceFlames } = require('./entity/flame')
 const { leashMesh, placeLeash, turnedOffset } = require('./entity/leash')
 const { wearArmour, holdItems, thrustSpear, kineticOf, swingOf, undress, itemName, glints, lookOf, heldItemKey } = require('./wearing')
@@ -157,6 +161,8 @@ function dress (mesh, entity) {
   // (Avatar: 0 is the left hand; Mob's flags have bit 2 for the left-handed)
   mesh.mainArm = meta.player_main_hand === 0 || (typeof meta.mob_flags === 'number' && (meta.mob_flags & 2)) ? 'left' : 'right'
   if (mesh.gameModel.avatar) showSkinParts(mesh, meta.player_mode_customisation ?? 127)
+  // (EnderMan's DATA_CREEPY: angry)
+  mesh.creepy = !!meta.creepy
   holdWhat(mesh)
 }
 
@@ -272,6 +278,7 @@ function getEntityMesh (entity, scene, version) {
   }
   if (entity.name === 'item') return null
   if (entity.name === 'lightning_bolt') return boltMesh()
+  if (DISPLAYED.has(entity.name)) return displayMesh(entity.name)
   // The game's own model where the game's models have been loaded
   const key = modelKey(entity)
   if (key) {
@@ -326,6 +333,396 @@ function missingModel (entity) {
   return cube
 }
 
+// The entities drawn as a display is (display.js): what they show is put in once it is known
+const DISPLAYED = new Set(['block_display', 'item_display', 'text_display', 'falling_block', 'tnt'])
+
+function displayMesh (kind) {
+  const root = new THREE.Group()
+  const orient = new THREE.Group()
+  const transform = new THREE.Group()
+  transform.matrixAutoUpdate = false
+  root.add(orient)
+  orient.add(transform)
+  root.display = { kind, orient, transform, content: null, shows: undefined }
+  root.dispose = () => root.display.content?.dispose?.()
+  return root
+}
+
+// Put in what a display shows, where that has changed: a block (once its model is known), an item, text.
+// `record`: what is known of the entity; `blockModelOf(stateId)`, `blockAtlas()`: the viewer's
+function fillDisplay (mesh, record, version, blockModelOf, blockAtlas) {
+  const display = mesh.display
+  const meta = record?.meta ?? {}
+  // (FallingBlockRenderer: the block about its middle at the bottom; a display's at its corner, transformed;
+  // primed TNT's, swelling as its fuse runs out: placeTnt)
+  if (display.kind === 'falling_block') display.transform.matrix.makeTranslation(-0.5, 0, -0.5)
+  else if (display.kind !== 'tnt') display.transform.matrix.copy(displayTransformation(meta))
+  display.transform.matrixWorldNeedsUpdate = true
+  let shows
+  if (display.kind === 'block_display' || display.kind === 'falling_block' || display.kind === 'tnt') {
+    const state = display.kind === 'falling_block' ? record?.blockState : meta.block_state
+    shows = typeof state === 'number' && state !== 0 ? `block:${state}` : null
+  } else if (display.kind === 'item_display') {
+    // (its item: a name, or with what else it shows, as shownItem has it)
+    const item = meta.item_stack
+    shows = itemName(item) ? JSON.stringify(['item', item, meta.item_display ?? 0]) : null
+  } else if (display.kind === 'text_display') {
+    shows = JSON.stringify(['text', meta.text ?? [], meta.line_width, meta.background_color, meta.text_opacity, meta.style_flags])
+  }
+  if (shows === display.shows && (display.content || shows === null)) return
+  if (display.content) {
+    display.transform.remove(display.content)
+    display.content.dispose?.()
+    display.content = null
+  }
+  display.shows = shows
+  if (!shows) return
+  if (display.kind === 'text_display') {
+    // (once the font has loaded, if the text is still the same)
+    loadFont(version, (font) => {
+      if (display.shows !== shows || display.content) return
+      display.content = textDisplayMesh(meta, font)
+      display.transform.add(display.content)
+    })
+    return
+  }
+  if (shows.startsWith('block:')) {
+    const faces = blockModelOf?.(Number(shows.slice(6)))
+    const atlas = blockAtlas?.()
+    // (not known yet: asked again each frame, Entities.animate)
+    if (!faces || !atlas) {
+      display.shows = undefined
+      return
+    }
+    display.content = blockModelMesh(faces, atlas)
+  } else {
+    // (ItemDisplayRenderer: the item turned half round, in the pose its context gives it)
+    const item = meta.item_stack
+    const context = ITEM_DISPLAYS[meta.item_display ?? 0] ?? 'none'
+    const holder = new THREE.Group()
+    holder.rotation.y = Math.PI
+    const made = getItemMesh(heldItemKey(item), version, () => new THREE.Object3D(), context, { glint: glints(item), patterned: lookOf(item) })
+    holder.add(made)
+    holder.dispose = () => made.dispose?.()
+    display.content = holder
+  }
+  display.transform.add(display.content)
+}
+
+// EndCrystalRenderer.getY: how far the crystal hangs below its middle, by its age
+function crystalY (age) {
+  const hh = Math.sin(age * 0.2) / 2 + 0.5
+  return (hh * hh + hh) * 0.4 - 1.4
+}
+
+const SIN_45 = Math.sin(Math.PI / 4)
+const CRYSTAL_AXIS = new THREE.Vector3(SIN_45, 0, SIN_45)
+const UP = new THREE.Vector3(0, 1, 0)
+
+// An end crystal at an age (EndCrystalModel.setupAnim): its glass and cube bob and spin, each about a tilted axis;
+// its base only where it shows one
+function poseEndCrystal (mesh, age, showsBottom) {
+  const parts = mesh.gameModel.parts
+  const tilt = new THREE.Quaternion().setFromAxisAngle(CRYSTAL_AXIS, Math.PI / 3)
+  const spin = new THREE.Quaternion().setFromAxisAngle(UP, age * 3 * DEGREE)
+  for (const group of parts.outer_glass ?? []) {
+    group.position.y = (24 + crystalY(age) * 16 / 2) / 16
+    group.quaternion.copy(spin).multiply(tilt)
+  }
+  for (const group of [...(parts.inner_glass ?? []), ...(parts.cube ?? [])]) group.quaternion.copy(tilt).multiply(spin)
+  for (const group of parts.base ?? []) group.visible = showsBottom
+}
+
+// The triangles of an end crystal's beam to the block it aims at (EnderDragonRenderer.submitCrystalBeams, as
+// EndCrystalRenderer gives it): from two blocks above the block's middle, narrow and dark, to the crystal, wide and
+// light, the texture running along it with the crystal's age. `offset`: the block's middle less the crystal's place.
+// { position, normal, uv, color } in the crystal's place, the world's axes
+function crystalBeam (offset, age) {
+  const dx = -offset.x
+  const dy = -offset.y + crystalY(age)
+  const dz = -offset.z
+  const horizontal = Math.sqrt(dx * dx + dz * dz)
+  const length = Math.sqrt(dx * dx + dy * dy + dz * dz)
+  const pose = new THREE.Matrix4().makeTranslation(offset.x, offset.y + 2, offset.z)
+    .multiply(new THREE.Matrix4().makeRotationY(-Math.atan2(dz, dx) - Math.PI / 2))
+    .multiply(new THREE.Matrix4().makeRotationX(-Math.atan2(horizontal, dy) - Math.PI / 2))
+  const normal = new THREE.Vector3(0, -1, 0).transformDirection(pose)
+  const v0 = -age * 0.01
+  const v1 = length / 32 - age * 0.01
+  const out = { position: [], normal: [], uv: [], color: [] }
+  let lastSin = 0
+  let lastCos = 0.75
+  let lastU = 0
+  for (let i = 1; i <= 8; i++) {
+    const sin = Math.sin(i * Math.PI * 2 / 8) * 0.75
+    const cos = Math.cos(i * Math.PI * 2 / 8) * 0.75
+    const u = i / 8
+    const corners = [[lastSin * 0.2, lastCos * 0.2, 0, lastU, v0, 0], [lastSin, lastCos, length, lastU, v1, 1], [sin, cos, length, u, v1, 1], [sin * 0.2, cos * 0.2, 0, u, v0, 0]]
+    for (const index of [0, 1, 2, 0, 2, 3]) {
+      const [x, y, z, cu, cv, shade] = corners[index]
+      const at = new THREE.Vector3(x, y, z).applyMatrix4(pose)
+      out.position.push(at.x, at.y, at.z)
+      out.normal.push(normal.x, normal.y, normal.z)
+      out.uv.push(cu, cv)
+      out.color.push(shade, shade, shade)
+    }
+    lastSin = sin
+    lastCos = cos
+    lastU = u
+  }
+  return out
+}
+
+// Where an end crystal's beam aims, as metadata has it (an optional block position), or null
+function beamTarget (value) {
+  if (!value || typeof value !== 'object') return null
+  const [x, y, z] = Array.isArray(value) ? value : [value.x, value.y, value.z]
+  return [x, y, z].every((n) => typeof n === 'number') ? { x, y, z } : null
+}
+
+// Draw an end crystal as it is at an age: posed, and its beam where it has a target
+function showEndCrystal (mesh, meta, age, version) {
+  poseEndCrystal(mesh, age, meta?.show_bottom ?? true)
+  const target = beamTarget(meta?.beam_target)
+  if (!target) {
+    if (mesh.crystalBeam) mesh.crystalBeam.visible = false
+    return
+  }
+  if (!mesh.crystalBeam) {
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true, alphaTest: 0.1, side: THREE.DoubleSide })
+    const beam = mesh.crystalBeam = new THREE.Mesh(new THREE.BufferGeometry(), material)
+    beam.frustumCulled = false
+    mesh.add(beam)
+    loadTexture(texturePath(version, 'minecraft:textures/entity/end_crystal/end_crystal_beam.png'), (texture) => {
+      const map = texture.clone()
+      map.needsUpdate = true
+      map.flipY = false
+      map.wrapS = map.wrapT = THREE.RepeatWrapping
+      map.magFilter = map.minFilter = THREE.NearestFilter
+      material.map = map
+      material.needsUpdate = true
+    })
+    const dispose = mesh.dispose
+    mesh.dispose = () => {
+      dispose?.()
+      beam.geometry.dispose()
+      material.map?.dispose()
+      material.dispose()
+    }
+  }
+  const beam = mesh.crystalBeam
+  const offset = { x: target.x + 0.5 - mesh.position.x, y: target.y + 0.5 - mesh.position.y, z: target.z + 0.5 - mesh.position.z }
+  const { position, normal, uv, color } = crystalBeam(offset, age)
+  beam.geometry.dispose()
+  beam.geometry = new THREE.BufferGeometry()
+  beam.geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  beam.geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+  beam.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  beam.geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3))
+  // (in the world's axes, whatever way the crystal is turned)
+  beam.rotation.y = -mesh.rotation.y
+  beam.visible = !!beam.material.map
+}
+
+// PlayerModel.bodyParts, in its order
+const BODY_PARTS = ['head', 'body', 'left_arm', 'right_arm', 'left_leg', 'right_leg']
+
+// Where each of `count` things stuck in a player is (StuckInBodyLayer, from a generator its id seeds): the part, and
+// the pose in the part's space (translated into a random cube of it, at a random point within it or, `onSurface`,
+// on a face, and turned to point out from its middle), as a matrix
+function stuckPlaces (key, id, count, onSurface = false) {
+  const random = javaRandom(BigInt(Math.trunc(Number(id) || 0)))
+  const places = []
+  for (let i = 0; i < count; i++) {
+    const part = BODY_PARTS[random.nextInt(BODY_PARTS.length)]
+    const cubes = gamePartCubes(key, part)
+    const cube = cubes[random.nextInt(Math.max(1, cubes.length))] ?? [0, 0, 0, 0, 0, 0]
+    const mid = [random.nextFloat(), random.nextFloat(), random.nextFloat()]
+    if (onSurface) {
+      const plane = random.nextInt(3)
+      mid[plane] = mid[plane] > 0.5 ? 1 : 0.5
+    }
+    const [x, y, z] = mid.map((value, axis) => (cube[axis] + (cube[axis + 3] - cube[axis]) * value) / 16)
+    const [dx, dy, dz] = mid.map((value) => -(value * 2 - 1))
+    const yRot = Math.atan2(dx, dz)
+    const xRot = Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))
+    const pose = new THREE.Matrix4().makeTranslation(x, y, z)
+      .multiply(new THREE.Matrix4().makeRotationY(yRot - Math.PI / 2))
+      .multiply(new THREE.Matrix4().makeRotationZ(xRot))
+    places.push({ part, pose })
+  }
+  return places
+}
+
+// The models stuck in players, each as its layers (ArrowLayer: the arrow's own model, without the turn ArrowRenderer
+// gives it; BeeStingerLayer: the stinger's, which the file has apart), and where they go (ON_SURFACE for stingers)
+const STUCK_KINDS = [
+  { key: 'arrows', layers: () => gameEntity('arrow')?.layers, onSurface: false },
+  { key: 'stingers', layers: () => gameData()?.stuck?.stinger && [gameData().stuck.stinger], onSurface: true }
+]
+const NO_POSE = new THREE.Matrix4().toArray()
+
+// What is stuck in a player: its arrows and bee stingers, as many as its metadata counts, in its parts
+function stickInBody (mesh, id, counts, version) {
+  const is = JSON.stringify([id, counts.arrows, counts.stingers])
+  if (mesh.stuck?.is === is) return
+  for (const holder of mesh.stuck?.holders ?? []) {
+    holder.parent?.remove(holder)
+    holder.dispose()
+  }
+  mesh.stuck = { is, holders: [] }
+  for (const { key, layers: layersOf, onSurface } of STUCK_KINDS) {
+    const count = Math.min(counts[key] ?? 0, 64)
+    const layers = count > 0 ? layersOf() : null
+    if (!layers) continue
+    for (const { part, pose } of stuckPlaces(mesh.modelKey, id, count, onSurface)) {
+      const group = mesh.gameModel.parts[part]?.[0]
+      if (!group) continue
+      const owned = []
+      const ownedGeometries = []
+      const model = buildLayers(layers, version, { parts: {}, moving: [] }, owned, ownedGeometries, layers.map(() => NO_POSE))
+      const holder = new THREE.Group()
+      holder.matrixAutoUpdate = false
+      holder.matrix.copy(pose)
+      holder.add(model)
+      holder.dispose = () => {
+        for (const material of owned) material.dispose()
+        for (const geometry of ownedGeometries) geometry.dispose()
+      }
+      group.add(holder)
+      mesh.stuck.holders.push(holder)
+    }
+  }
+  if (!mesh.freesStuck) {
+    mesh.freesStuck = true
+    const dispose = mesh.dispose
+    mesh.dispose = () => {
+      dispose?.()
+      for (const holder of mesh.stuck?.holders ?? []) holder.dispose()
+    }
+  }
+}
+
+// Where a block is drawn in an entity, in its model's own space (from the pose of its layer `index`, or of the first
+// whose texture matches): what an enderman carries (CarriedBlockLayer: held out before it at half size, a fifth of a
+// turn up and an eighth round); what is in a minecart (AbstractMinecartRenderer: at three quarters, its offset in
+// sixteenths above the minecart's middle, before the minecart's model is turned over)
+const DEGREE = Math.PI / 180
+const CARRIED_POSES = {
+  enderman: {
+    layer: 0,
+    pose: () => new THREE.Matrix4().makeTranslation(0, 0.6875, -0.75)
+      .multiply(new THREE.Matrix4().makeRotationX(20 * DEGREE))
+      .multiply(new THREE.Matrix4().makeRotationY(45 * DEGREE))
+      .multiply(new THREE.Matrix4().makeTranslation(0.25, 0.1875, 0.25))
+      .multiply(new THREE.Matrix4().makeScale(-0.5, -0.5, 0.5))
+      .multiply(new THREE.Matrix4().makeRotationY(90 * DEGREE))
+  },
+  minecart: {
+    layer: /entity\/minecart\//,
+    pose: (meta) => new THREE.Matrix4().makeScale(-1, -1, 1)
+      .multiply(new THREE.Matrix4().makeScale(0.75, 0.75, 0.75))
+      .multiply(new THREE.Matrix4().makeTranslation(-0.5, ((meta?.display_offset ?? 6) - 8) / 16, 0.5))
+      .multiply(new THREE.Matrix4().makeRotationY(90 * DEGREE))
+  }
+}
+
+function carriedState (name, meta) {
+  if (name === 'enderman') return meta?.carry_state
+  if (name?.endsWith('minecart')) return meta?.display_block
+  return undefined
+}
+
+// The block an entity has, once the block's model is known
+function carryBlock (mesh, meta, blockModelOf, blockAtlas) {
+  const state = carriedState(mesh.entityName, meta)
+  const wanted = typeof state === 'number' && state !== 0 ? state : null
+  const carried = mesh.carried
+  // (made again when the block, or how high it sits, changes)
+  const offset = meta?.display_offset
+  if (carried && carried.state === wanted && carried.offset === offset && (carried.holder || wanted === null)) return
+  if (carried?.holder) {
+    carried.holder.parent?.remove(carried.holder)
+    carried.holder.dispose?.()
+  }
+  mesh.carried = { state: wanted, offset, holder: null }
+  if (wanted === null) return
+  const faces = blockModelOf?.(wanted)
+  const atlas = blockAtlas?.()
+  const carrying = CARRIED_POSES[mesh.entityName === 'enderman' ? 'enderman' : 'minecart']
+  const layers = gameEntity(mesh.modelKey)?.layers ?? []
+  const layer = typeof carrying.layer === 'number' ? layers[carrying.layer] : layers.find((layer) => carrying.layer.test(layer.tex ?? ''))
+  if (!faces || !atlas || !layer?.m || !mesh.children[0]) return
+  const block = blockModelMesh(faces, atlas)
+  const holder = new THREE.Group()
+  holder.matrixAutoUpdate = false
+  holder.matrix.fromArray(layer.m).multiply(carrying.pose(meta))
+  holder.add(block)
+  holder.dispose = () => block.dispose()
+  mesh.children[0].add(holder)
+  mesh.carried.holder = holder
+  // (freed with the enderman)
+  if (!mesh.freesCarried) {
+    mesh.freesCarried = true
+    const dispose = mesh.dispose
+    mesh.dispose = () => {
+      dispose?.()
+      mesh.carried?.holder?.dispose?.()
+    }
+  }
+}
+
+// Primed TNT (TntRenderer): its block about its middle, swelling over the last ten ticks of its fuse, flashing
+// white every five (TntMinecartRenderer.submitWhiteSolidBlock: OverlayTexture's white at a quarter of the block's
+// own). `fuse`: the ticks left, as told when it was, counted down since (held in a still picture)
+function placeTnt (mesh, record, still) {
+  const display = mesh.display
+  const told = record?.meta?.fuse
+  if (typeof told === 'number' && display.fuseTold !== told) {
+    display.fuseTold = told
+    display.fuseAt = performance.now()
+  }
+  const fuse = (display.fuseTold ?? 80) - (still ? 0 : (performance.now() - (display.fuseAt ?? performance.now())) / 50)
+  const { scale: s, white } = tntLook(fuse)
+  display.transform.matrix.makeTranslation(0, 0.5, 0).multiply(new THREE.Matrix4().makeScale(s, s, s)).multiply(new THREE.Matrix4().makeTranslation(-0.5, -0.5, -0.5))
+  display.transform.matrixWorldNeedsUpdate = true
+  display.content?.traverse(({ material }) => {
+    if (!material?.isMeshLambertMaterial) return
+    if (!material.userData.overlay) material.userData.overlay = { value: new THREE.Vector4(0, 0, 0, 0) }
+    const share = white ? 1 - 63 / 255 : 0
+    const light = mesh.light ?? [1, 1, 1]
+    material.userData.overlay.value.set(share * light[0], share * light[1], share * light[2], share)
+  })
+}
+
+// How primed TNT looks with `fuse` ticks left: how much bigger (the last ten ticks), whether flashing white
+// (every other five: the fuse's whole ticks)
+function tntLook (fuse) {
+  const g = Math.pow(Math.min(1, Math.max(0, 1 - fuse / 10)), 4)
+  return { scale: fuse < 10 ? 1 + g * 0.3 : 1, white: Math.trunc(Math.trunc(fuse) / 5) % 2 === 0 }
+}
+
+// A display turned as its billboard says, to the camera if need be (DisplayRenderer.calculateOrientation)
+function orientDisplay (mesh, record, camera, still) {
+  const display = mesh.display
+  if (display.kind === 'falling_block' || display.kind === 'tnt') {
+    display.orient.quaternion.identity()
+    if (display.kind === 'tnt') placeTnt(mesh, record, still)
+    return
+  }
+  // (the viewer's yaw is pi less the game's, its pitch the game's negated; the camera's look, as the game's)
+  const yaw = 180 - (record?.yaw ?? 0) * 180 / Math.PI
+  const pitch = -(record?.pitch ?? 0) * 180 / Math.PI
+  let cameraYaw = 0
+  let cameraPitch = 0
+  if (camera) {
+    const look = camera.getWorldDirection(new THREE.Vector3())
+    cameraYaw = Math.atan2(-look.x, look.z) * 180 / Math.PI
+    cameraPitch = Math.asin(Math.max(-1, Math.min(1, -look.y))) * 180 / Math.PI
+  }
+  display.orient.quaternion.copy(displayOrientation(record?.meta?.billboard_render_constraints ?? 0, yaw, pitch, cameraYaw, cameraPitch))
+}
+
 // A bolt of lightning, as it is drawn from its seed (lightning.js), and its own clock
 // (ticks taken at once, at most, after the page was away)
 const MOST_FLASH_TICKS = 20
@@ -373,6 +770,21 @@ function poseLiving (mesh, moment) {
       Object.assign(state, { rightKinetic: kineticOf(rightHand), leftKinetic: kineticOf(leftHand) })
     }
     poseGameModel(mesh, state)
+    // (EndermanModel.setupAnim: an enderman carrying a block holds its arms out under it)
+    if (mesh.carried?.state && mesh.entityName === 'enderman') {
+      rotateGameModelPart(mesh, 'right_arm', [-0.5 / DEGREE, 0, 0.05 / DEGREE])
+      rotateGameModelPart(mesh, 'left_arm', [-0.5 / DEGREE, 0, -0.05 / DEGREE])
+    }
+    // (and one angry, isCreepy, opens its jaw: its head five sixteenths up, the hat, which is its jaw, left where it was)
+    if (mesh.entityName === 'enderman') {
+      const creepy = mesh.creepy ? 5 / 16 : 0
+      for (const [name, by] of [['head', -creepy], ['hat', creepy]]) {
+        for (const group of mesh.gameModel.parts[name] ?? []) {
+          group.userData.restY ??= group.position.y
+          group.position.y = group.userData.restY + by
+        }
+      }
+    }
     if (moment.using || mesh.use?.using) holdWhat(mesh, { using: moment.using, useTicks: moment.useTicks })
     // (HumanoidRenderState.ticksUsingItem(arm): the arm whose hand uses its item, a spear's charge drawn on it)
     const usingArm = moment.using ? ((moment.using === 'main') === (mainArm === 'right') ? 'right' : 'left') : null
@@ -680,8 +1092,27 @@ class Entities {
     const ticks = (now - this.lastAnimate) / 50
     this.lastAnimate = now
     if (camera) {
-      for (const mesh of Object.values(this.entities)) {
+      this.camera = camera
+      for (const [id, mesh] of Object.entries(this.entities)) {
+        if (mesh.display) {
+          // (what it shows, once known; turned to the camera where it is so)
+          if (mesh.display.shows === undefined) fillDisplay(mesh, this.known[id], this.version, this.blockModelOf, this.blockAtlas)
+          orientDisplay(mesh, this.known[id], camera, this.stillItems)
+        }
         if (mesh.gameModel) faceGameModel(mesh, camera)
+        // (an end crystal by its own clock, which starts where the client picks at random; a still picture holds it)
+        if (mesh.entityName === 'end_crystal' && mesh.gameModel) {
+          mesh.crystalClock ??= { start: Math.floor(Math.random() * 100000), at: performance.now() }
+          const age = this.stillItems ? this.hold?.age ?? REST_AGE : mesh.crystalClock.start + (performance.now() - mesh.crystalClock.at) / 50
+          showEndCrystal(mesh, this.known[id]?.meta, age, mesh.version ?? this.version)
+        }
+        // (what is stuck in a player; in a still picture, what the picture holds)
+        if (mesh.gameModel?.avatar) {
+          const meta = this.known[id]?.meta ?? {}
+          const hold = this.stillItems ? this.hold ?? {} : {}
+          stickInBody(mesh, hold.stuckId ?? id, { arrows: hold.arrows ?? meta.arrow_count ?? 0, stingers: hold.stingers ?? meta.stinger_count ?? 0 }, mesh.version ?? this.version)
+        }
+        if (mesh.gameModel && (mesh.entityName === 'enderman' || mesh.entityName?.endsWith('minecart'))) carryBlock(mesh, this.known[id]?.meta, this.blockModelOf, this.blockAtlas)
         if (mesh.flames) faceFlames(mesh.flames, camera, mesh.rotation.y)
         // (not drawn beyond its type's distance, as in the game)
         if (mesh.drawFar !== undefined) mesh.visible = mesh.position.distanceTo(camera.position) < mesh.drawFar * this.viewScale
@@ -869,11 +1300,12 @@ class Entities {
   // materials are multiplied by: the lightmap for the light at its position (entity.vsh multiplies
   // the two fixed lights' shade, which shading.js gives every Lambert material, by that).
   setLight (colorAt) {
-    for (const mesh of Object.values(this.entities)) {
+    for (const [id, mesh] of Object.entries(this.entities)) {
       // (lit by the light at its eyes, Entity.getLightProbePosition; something on fire as block light 15 is
-      // there, flames and all: EntityRenderer.getBlockLightLevel)
+      // there, flames and all: EntityRenderer.getBlockLightLevel; a display by its own brightness, where it gives one)
       const eye = (mesh.modelKey && gameEntity(mesh.modelKey)?.eye) ?? 0.5
-      const color = colorAt({ x: mesh.position.x, y: mesh.position.y + eye, z: mesh.position.z }, mesh.flames ? 15 : undefined)
+      const override = mesh.display ? brightnessOverride(this.known[id]?.meta) : null
+      const color = override && this.leashLight ? this.leashLight.color(override[0], override[1]) : colorAt({ x: mesh.position.x, y: mesh.position.y + eye, z: mesh.position.z }, mesh.flames ? 15 : undefined)
       if (!color) continue
       // (a name is never quite dark: LightCoordsUtil.lightCoordsWithEmission(light, 2), but for someone sneaking)
       // (at the same place as the entity's own light: EntityRenderer's lightCoords)
@@ -918,6 +1350,7 @@ class Entities {
       // (who holds its lead, by id: null for none; what it rides)
       if (entity.leashHolder !== undefined) record.leashHolder = entity.leashHolder
       if (entity.bedFacing !== undefined) record.bedFacing = entity.bedFacing
+      if (entity.blockState !== undefined) record.blockState = entity.blockState
       if (entity.vehicle !== undefined) record.vehicle = entity.vehicle
       if (entity.frameItem !== undefined) {
         record.frameItem = entity.frameItem
@@ -1028,6 +1461,11 @@ class Entities {
     } else if (record?.name === 'shulker') {
       // (a shulker's body never turns: Shulker.recreateFromPacket)
       e.rotation.y = Math.PI
+    } else if (e.display) {
+      // (turned within, by its look or to the camera: orientDisplay)
+      e.rotation.set(0, 0, 0)
+      fillDisplay(e, record, this.version, this.blockModelOf, this.blockAtlas)
+      orientDisplay(e, record, this.camera, this.stillItems)
     } else if (e.gameModel && e.gameModel.facesCamera) {
       // (turned to the camera each frame, not by its own yaw)
     } else if (e.item) {
@@ -1043,4 +1481,4 @@ class Entities {
   }
 }
 
-module.exports = { Entities, gameModelKey, hangingPosition, drawDistance, phantomFlapTime, flapPhantom, showInvisible, swingTicks, flyingYRot }
+module.exports = { Entities, gameModelKey, hangingPosition, drawDistance, phantomFlapTime, flapPhantom, showInvisible, swingTicks, flyingYRot, tntLook, stuckPlaces }

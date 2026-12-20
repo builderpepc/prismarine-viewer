@@ -174,7 +174,7 @@ class Viewer {
         for (const [kind, x, y, z, xd, yd, zd, data] of spawns) this.particles?.addParticle(kind, x, y, z, xd, yd, zd, { data })
       }
     }
-    this.particles.setBlockAtlas(this.world.atlas)
+    this.particles.setBlockAtlas(this.nearestBlockAtlas())
     // (at the world's tick rate; not at all while it is frozen, as the client neither ticks its particles nor
     // has blocks give any off then: Minecraft.isLevelRunningNormally)
     const now = performance.now()
@@ -258,6 +258,21 @@ class Viewer {
       face.holder.matrixWorldNeedsUpdate = true
       return true
     })
+  }
+
+  // The terrain atlas sampled texel by texel, as entities draw blocks with it (a copy of the terrain's own, which
+  // is sampled the game's way for terrain)
+  nearestBlockAtlas () {
+    const atlas = this.world.atlas
+    if (!atlas) return null
+    if (this.nearestAtlasOf !== atlas) {
+      this.nearestAtlasOf = atlas
+      this.nearestAtlas = atlas.clone()
+      this.nearestAtlas.magFilter = THREE.NearestFilter
+      this.nearestAtlas.minFilter = THREE.NearestFilter
+      this.nearestAtlas.needsUpdate = true
+    }
+    return this.nearestAtlas
   }
 
   // Where an entity is and how big, as the game's particles about it take it: { x, y, z, width, height } or null
@@ -688,6 +703,7 @@ class Viewer {
     this.animateParticles()
     this.placeFaces()
     this.world.blockEntities.animate((x, y, z) => this.nearestPlayer(x, y, z))
+    this.world.blockEntities.showBeams((x, y, z) => this.world.asked?.beamAt(x, y, z) ?? null, this.camera.position)
     // (the glint runs with the time the game has run, times its speed, 0.5 by default; a still picture holds it)
     animateGlint(this.entities.stillItems ? 0 : performance.now() * 0.5 * 8)
     this.world.blockEntities.nearCamera(this.camera.position)
@@ -705,6 +721,11 @@ class Viewer {
       }
     }
     this.world.blockEntities.setLight((pos, emission) => this.entityLightAt(pos, emission))
+    // (blocks entities draw, from the workers: display.js)
+    if (!this.entities.blockModelOf) {
+      this.entities.blockModelOf = (stateId) => this.world.asked?.blockModel(stateId) ?? null
+      this.entities.blockAtlas = () => this.nearestBlockAtlas()
+    }
     if (this.precipitation.level > 0) {
       const weather = typeof this.lightSource.precipitationAt === 'function' ? this.lightSource : this.world.asked
       this.precipitation.update(

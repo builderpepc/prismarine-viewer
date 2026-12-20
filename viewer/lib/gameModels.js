@@ -71,6 +71,28 @@ function gameEntity (key) {
   return data ? data.entities[key] : undefined
 }
 
+// The cubes of a part of the entity under a key (its first layer's), each as its corners in sixteenths in the part's
+// own space: [minX, minY, minZ, maxX, maxY, maxZ] (ModelPart.Cube's), in the order the part has them; [] for none
+function gamePartCubes (key, name) {
+  const find = (part) => part.n === name ? part : (part.k ?? []).map(find).find(Boolean)
+  const root = data?.entities[key]?.layers?.[0]?.root
+  const part = root && find(root)
+  return (part?.c ?? []).map((index) => {
+    const polygons = data.cubes[index]
+    const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
+    for (let at = 0; at < polygons.length; at += 23) {
+      for (let corner = 0; corner < 4; corner++) {
+        for (let axis = 0; axis < 3; axis++) {
+          const value = polygons[at + 3 + corner * 5 + axis]
+          box[axis] = Math.min(box[axis], value)
+          box[axis + 3] = Math.max(box[axis + 3], value)
+        }
+      }
+    }
+    return box
+  })
+}
+
 function hasGameModel (key) {
   return !!(data && data.entities[key] && data.entities[key].layers.length > 0)
 }
@@ -888,6 +910,7 @@ function gameBlockMesh (name, properties, version, blockData) {
 module.exports = {
   gameData,
   gameEntity,
+  gamePartCubes,
   gameModelFar,
   gameBlockNames,
   faceGameModel,

@@ -262,3 +262,27 @@ describe('looking up the skin of a player head (ResolvableProfile.resolveProfile
     expect(asked).toBe(1)
   })
 })
+
+describe("a minecart's block, primed TNT's (AbstractMinecart.getDisplayBlockState, PrimedTnt)", () => {
+  const registry = require('minecraft-data')('26.1')
+  const Block = require('prismarine-block')(registry)
+  const look = (name, values = {}) => {
+    const keys = registry.entitiesByName[name].metadataKeys
+    return entityLook(registry, { name, metadata: keys.map((key) => values[key]) }).meta
+  }
+
+  test("its kind's block, raised as its kind's, unless it has one of its own", () => {
+    const furnace = Block.fromStateId(look('furnace_minecart').display_block, 0)
+    expect([furnace.name, furnace.getProperties().facing, furnace.getProperties().lit]).toEqual(['furnace', 'north', false])
+    expect(Block.fromStateId(look('furnace_minecart', { fuel: true }).display_block, 0).getProperties().lit).toBe(true)
+    expect(look('furnace_minecart').display_offset).toBe(6)
+    expect(look('hopper_minecart').display_offset).toBe(1)
+    expect(look('minecart').display_block).toBe(null)
+    const stairs = registry.blocksByName.oak_stairs.defaultState
+    expect(look('minecart', { custom_display_block: stairs, display_offset: 10 })).toMatchObject({ display_block: stairs, display_offset: 10 })
+  })
+
+  test('primed TNT is TNT unless it says otherwise', () => {
+    expect(look('tnt').block_state).toBe(registry.blocksByName.tnt.defaultState)
+  })
+})

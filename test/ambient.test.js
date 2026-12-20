@@ -128,11 +128,11 @@ describe('fireflies about a firefly bush (FireflyBushBlock)', () => {
     const bush = { name: 'firefly_bush', props: {} }
     const count = (brightness) => {
       const spawns = []
-      for (let i = 0; i < 200; i++) animateBlock(world({ '0,64,0': bush }), 0, 64, 0, (...spawn) => spawns.push(spawn), { brightnessAt: () => brightness })
+      for (let i = 0; i < 2000; i++) animateBlock(world({ '0,64,0': bush }), 0, 64, 0, (...spawn) => spawns.push(spawn), { brightnessAt: () => brightness })
       return spawns.length
     }
     expect(count(15)).toBe(0)
-    expect(count(4) / 200).toBeCloseTo(0.7, 1)
+    expect(count(4) / 2000).toBeCloseTo(0.7, 1)
   })
 })
 

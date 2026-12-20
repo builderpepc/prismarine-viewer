@@ -16,6 +16,16 @@ function playerSkin (bot, e) {
   return { skin: skinData.url, skinModel: skinData.model, cape: skinData.capeUrl }
 }
 
+// The item in a slot of metadata as shownItem tells it (an item display's), or null for none
+function slotItem (registry, slot) {
+  if (!slot || typeof slot !== 'object' || slot.present === false || slot.itemCount === 0) return null
+  const id = slot.itemId ?? slot.blockId
+  const name = registry.items?.[id]?.name
+  if (!name) return null
+  const components = Array.isArray(slot.components) ? slot.components : []
+  return shownItem({ name, components, nbt: slot.nbtData }, registry)
+}
+
 // Whether the item in a slot of metadata (a dropped item's, a frame's) glints: true or false where it says,
 // undefined where it glints as its kind does (as shownItem has it)
 function slotGlint (slot) {
@@ -50,7 +60,38 @@ function droppedItem (registry, entity) {
 // (gameModels.js picks the model from them)
 const LOOK_KEYS = new Set(['flags', 'collar_color', 'anger_end_time', 'shared_flags', 'pose', 'living_entity_flags', 'mob_flags', 'player_main_hand', 'player_mode_customisation', 'baby', 'wool', 'villager_data', 'variant', 'type_variant', 'type', 'client_flags', 'head_pose', 'body_pose',
   'left_arm_pose', 'right_arm_pose', 'left_leg_pose', 'right_leg_pose', 'rotation', 'painting_variant', 'size', 'value',
-  'puff_state', 'color', 'immune_to_zombification', 'drowned_conversion'])
+  'puff_state', 'color', 'immune_to_zombification', 'drowned_conversion',
+  // (a display's: how it is turned, moved, scaled and lit, and the block it shows or how it shows its item)
+  'translation', 'scale', 'left_rotation', 'right_rotation', 'billboard_render_constraints', 'brightness_override', 'block_state', 'item_display',
+  'line_width', 'background_color', 'text_opacity', 'style_flags',
+  // (primed TNT's fuse and block; what an enderman carries; what a minecart has in it, and how high; a furnace
+  // minecart's fire)
+  'fuse', 'carry_state', 'custom_display_block', 'display_offset', 'fuel', 'creepy',
+  // (arrows and bee stingers stuck in a player; where an end crystal's beam aims, and whether it has its base)
+  'arrow_count', 'stinger_count', 'beam_target', 'show_bottom'])
+
+// AbstractMinecart.getDefaultDisplayBlockState and getDefaultDisplayOffset, by kind: the block, its properties,
+// how high it sits (in sixteenths, 6 unless said); a plain minecart has none (a chest's is the file's own model)
+const MINECART_BLOCKS = {
+  minecart: null,
+  chest_minecart: null,
+  furnace_minecart: ['furnace', (meta) => ({ facing: 'north', lit: !!meta.fuel })],
+  command_block_minecart: ['command_block', {}],
+  spawner_minecart: ['spawner', {}],
+  hopper_minecart: ['hopper', {}, 1],
+  tnt_minecart: ['tnt', {}]
+}
+
+// A block's state with the properties given, the rest at their defaults; null where the registry has no such block
+function blockStateId (registry, name, properties) {
+  const block = registry.blocksByName?.[name]
+  if (!block) return null
+  try {
+    return require('prismarine-block')(registry).fromProperties(name, properties, 0).stateId
+  } catch {
+    return block.defaultState
+  }
+}
 
 // { meta: { key: value }, frameItem, frameGlint? } for an entity: its look-deciding metadata and, for an item frame,
 // the name of the item in it (null for none). Empty when the entity has no metadata yet.
@@ -68,6 +109,10 @@ function entityLook (registry, entity) {
     // (the swirls of the effects it is under, since 1.20.5: [{ kind, data }]; whether they are faint, from a beacon)
     if (keys[index] === 'effect_particles' && Array.isArray(value)) meta.effect_particles = value.map((particle) => ({ kind: typeof particle?.type === 'string' ? particle.type.replace(/^minecraft:/, '') : registry.particles?.[particle?.type]?.name, data: particle?.data }))
     if (keys[index] === 'effect_ambience') meta.effect_ambience = !!value
+    // (an item display's item, as what is held is told)
+    if (keys[index] === 'item_stack' && entity.name === 'item_display') meta.item_stack = slotItem(registry, value)
+    // (a text display's text, as runs: nameTag.js)
+    if (keys[index] === 'text' && entity.name === 'text_display') meta.text = componentRuns(value)
     if (keys[index] === 'item' && (entity.name === 'item_frame' || entity.name === 'glow_item_frame')) {
       const id = value && typeof value === 'object' && value.itemCount !== 0 && value.present !== false ? (value.itemId ?? value.blockId) : undefined
       frameItem = id === undefined || id < 0 ? null : (registry.items[id]?.name ?? null)
@@ -76,6 +121,15 @@ function entityLook (registry, entity) {
         frameLook = slotLook(value)
       }
     }
+  }
+  // (primed TNT is TNT unless it says otherwise: a value at its default is not sent)
+  if (entity.name === 'tnt' && meta.block_state === undefined && registry.blocksByName?.tnt) meta.block_state = registry.blocksByName.tnt.defaultState
+  // (a minecart's block: its own, else its kind's; how high, the same)
+  const carried = MINECART_BLOCKS[entity.name]
+  if (carried !== undefined) {
+    const own = meta.custom_display_block
+    meta.display_block = typeof own === 'number' && own !== 0 ? own : carried && blockStateId(registry, carried[0], typeof carried[1] === 'function' ? carried[1](meta) : carried[1])
+    if (meta.display_offset === undefined) meta.display_offset = carried?.[2] ?? 6
   }
   if (frameItem === undefined) return { meta }
   return { meta, frameItem, ...(frameGlint === undefined ? {} : { frameGlint }), ...(frameLook === undefined ? {} : { frameLook }) }
@@ -336,7 +390,7 @@ function bedFacing (bot, entity) {
 }
 
 function entityDescription (bot, e) {
-  return { id: e.id, name: e.name, bedFacing: bedFacing(bot, e), pos: e.position, pitch: e.pitch, yaw: e.yaw, headYaw: e.headYaw, width: e.width, height: e.height, username: e.username, riding: isRiding(bot, e), vehicle: isRiding(bot, e) ? e.vehicle.id : null, leashHolder: leashHolderOf(bot, e) ?? null, ...droppedItem(bot.registry, e), ...entityLook(bot.registry, e), equipment: e === bot.entity ? ownEquipment(bot) : entityEquipment(bot.registry, e), nameTag: entityNameTag(bot, e), outlineColor: entityOutlineColor(bot, e), ...playerSkin(bot, e) }
+  return { id: e.id, name: e.name, ...(e.name === 'falling_block' && bot.viewerObjectData?.has(e.id) ? { blockState: bot.viewerObjectData.get(e.id) } : {}), bedFacing: bedFacing(bot, e), pos: e.position, pitch: e.pitch, yaw: e.yaw, headYaw: e.headYaw, width: e.width, height: e.height, username: e.username, riding: isRiding(bot, e), vehicle: isRiding(bot, e) ? e.vehicle.id : null, leashHolder: leashHolderOf(bot, e) ?? null, ...droppedItem(bot.registry, e), ...entityLook(bot.registry, e), equipment: e === bot.entity ? ownEquipment(bot) : entityEquipment(bot.registry, e), nameTag: entityNameTag(bot, e), outlineColor: entityOutlineColor(bot, e), ...playerSkin(bot, e) }
 }
 
 // Who holds an entity's lead, by id, or undefined. The server says so in an attach_entity packet, which
@@ -486,6 +540,7 @@ class WorldView extends EventEmitter {
       },
       entityGone: function (e) {
         worldView.emitter.emit('entity', { id: e.id, delete: true })
+        bot.viewerObjectData?.delete(e.id)
       },
       chunkColumnLoad: function (pos) {
         worldView.loadChunk(pos)
@@ -623,6 +678,13 @@ class WorldView extends EventEmitter {
         // the camera (viewer.js elderGuardian)
         game_state_change: ({ reason }) => {
           if (reason === 10 || reason === 'guardian_elder_effect') worldView.emitter.emit('elderGuardian', {})
+        },
+        // what a spawned object carries that mineflayer does not keep (a falling block's state)
+        spawn_entity: (packet) => {
+          if (typeof packet.objectData !== 'number') return
+          (bot.viewerObjectData ??= new Map()).set(packet.entityId, packet.objectData)
+          // (mineflayer has told of it already: what block it is, now)
+          if (bot.entities[packet.entityId]?.name === 'falling_block') send({ id: packet.entityId, blockState: packet.objectData })
         },
         login: (packet) => worldView.seedFrom(bot, packet),
         respawn: (packet) => worldView.seedFrom(bot, packet)

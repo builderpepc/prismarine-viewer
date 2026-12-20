@@ -7,6 +7,7 @@ const { blockAnimation, otherHalf } = require('./blockAnimations')
 const { signTextGroup, showOutlines, disposeSignText, isSign } = require('./signText')
 const { plain } = require('./plainNbt')
 const { getItemMesh } = require('./entity/Item')
+const { BeaconBeam } = require('./beacon')
 
 // The blocks whose look depends on what their block entity holds: signs (their text), banners (their patterns),
 // campfires (what cooks on them), players' heads (whose skin)
@@ -53,7 +54,9 @@ const BLOCK_ENTITY_NAMES = new Set([
   'light_blue_shulker_box', 'yellow_shulker_box', 'lime_shulker_box', 'pink_shulker_box',
   'gray_shulker_box', 'light_gray_shulker_box', 'cyan_shulker_box', 'purple_shulker_box',
   'blue_shulker_box', 'brown_shulker_box', 'green_shulker_box', 'red_shulker_box', 'black_shulker_box',
-  'campfire', 'soul_campfire'
+  'campfire', 'soul_campfire',
+  // (the beacon itself is a block the mesher draws: here, its beam)
+  'beacon'
 ])
 
 const COLOURS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black']
@@ -304,6 +307,15 @@ class BlockEntities {
     // heads, bells, pots, hanging signs, books, and the shapes below as the game has them)
     const states = {}
     for (const [key, value] of Object.entries(properties ?? {})) states[key] = String(value)
+    if (blockName === 'beacon') {
+      const beam = new BeaconBeam(this.version)
+      beam.position.set(pos.x, pos.y, pos.z)
+      beam.blockName = blockName
+      beam.beam = beam
+      beam.lightAt = { x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 }
+      this._add(pos, posKey, beam)
+      return
+    }
     // (a campfire itself is a block the mesher draws: here only what cooks on it, an empty group for nothing)
     if (/campfire$/.test(blockName)) {
       const items = campfireItems(this.blockData.get(posKey), states.facing, this.version) ?? new THREE.Group()
@@ -460,6 +472,20 @@ class BlockEntities {
         moved.moving = !!other && other.running !== false && other.moving
         moved.partial = 0
       }
+    }
+  }
+
+  // Draw each beacon's beam as the world has it now: `beamAt(x, y, z)`, World.beamAt's answer (null while not known);
+  // `camera`, where it is seen from (BeaconRenderer.extract: the world's age modulo 40 turns it; far off, it is wider)
+  showBeams (beamAt, camera) {
+    const age = this.still ? this.gameTime : this.gameTime + (performance.now() - this.toldAt) / 50
+    const whole = Math.floor(age)
+    const time = (((whole % 40) + 40) % 40) + (age - whole)
+    for (const group of Object.values(this.meshes)) {
+      if (!group.beam) continue
+      const { x, y, z } = group.position
+      const distance = Math.hypot(camera.x - (x + 0.5), camera.z - (z + 0.5))
+      group.beam.show(beamAt(x, y, z)?.sections, time, Math.max(1, distance / 96))
     }
   }
 

@@ -38,6 +38,9 @@ export const NATURAL_LOBBY = { x: 8.5, y: 250, z: 8.5 };
 const ENTITY_SETTLE_MS = 8000;
 /** How long the server is given to run the ticks a view asks for and send what changed. */
 const TICK_STEP_SETTLE_MS = 500;
+/** How often to look whether a tick step is done (more than a tick), and for how long at most. */
+const STEP_POLL_MS = 150;
+const STEP_TIMEOUT_MS = 60_000;
 
 /** The gamerules that keep the world still; the scene world is saved with them. */
 export const STILL_WORLD_RULES: [string, string][] = [
@@ -115,6 +118,8 @@ export class Stage {
       await this.entitiesNear(view);
       await this.session.command(`tick step ${view.tick}`);
       await sleep(TICK_STEP_SETTLE_MS);
+      // (the steps go at the tick rate, twenty a second: until the world's age stands still, frozen again)
+      await this.stepsDone();
     }
     return view.world === "natural" ? { ...view, entities: await this.entitiesNear(view) } : view;
   }
@@ -152,6 +157,21 @@ export class Stage {
     await this.session.command("tick freeze");
     this.weather = weather;
     this.gameTime = await this.queryGameTime();
+  }
+
+  /** Until the ticks `tick step` asked for have all gone by: the world's age the same twice in a row. */
+  private async stepsDone(): Promise<void> {
+    let last = await this.queryGameTime();
+    const until = Date.now() + STEP_TIMEOUT_MS;
+    while (Date.now() < until) {
+      await sleep(STEP_POLL_MS);
+      const now = await this.queryGameTime();
+      if (now === last) {
+        return;
+      }
+      last = now;
+    }
+    throw new Error(`the world was still ticking ${STEP_TIMEOUT_MS} ms after a tick step`);
   }
 
   /** The world's age in ticks now, as the server has it. */

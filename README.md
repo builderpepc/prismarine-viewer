@@ -353,6 +353,25 @@ Minecraft 26.1.2 (the class, shader or data file is named in the code):
   The body comes round after the head as it does in the game, and lies down to swim (along the look in water)
   and to glide as `AvatarRenderer` lays it, the wings spread, a glider turned to where it flies. A cape is
   dragged behind as the game drags it, flapping and leaning out as one moves, falls and turns.
+- **Display entities** (`viewer/lib/display.js`): blocks, items and text as `DisplayRenderer` places them, turned
+  by their own look or to the camera (their billboard), then moved, turned and scaled by their transformation,
+  in their own brightness where they give one; a block display in its block's model (its tint the block's own
+  default, as no world is asked), an item display in the pose of its display context, a text display in the
+  game's font, wrapped at its line width as `Font.split` wraps, aligned, with its shadow and background.
+  Falling blocks are their blocks too; so is primed TNT, swelling and flashing white as its fuse runs out
+  (`TntRenderer`); and what an enderman carries, held out in its raised arms (`CarriedBlockLayer`), and what a
+  minecart has in it, its kind's block or its own, as high as it says (`AbstractMinecartRenderer`). An angry
+  enderman opens its jaw.
+- **Beacon beams** (`viewer/lib/beacon.js`): each beacon's beam as the client works it out from the blocks above
+  it (`BeaconBlockEntity.tick`: white from the beacon, the first stained glass or pane wholly its colour, each after
+  half and half, stopped by what blocks light but bedrock) and only on a pyramid (`updateBase`), drawn as
+  `BeaconRenderer` draws it: a solid beam turning with the world's age and a faint glow about it, the texture
+  running up both, wider far off.
+- **End crystals** bob and spin by their own clock (`EndCrystalModel`), without their base where they have none,
+  and draw their beam to the block they aim at (`EnderDragonRenderer.submitCrystalBeams`).
+- **Arrows and bee stingers stuck in players** (`StuckInBodyLayer`): as many as their metadata counts, each in a
+  part and at a point the game's own generator picks, seeded by the player's id, so that they are where the game
+  has them (checked against the client's own placing).
 - **Armour and held items** (`viewer/lib/wearing.js`): each wearer's own armour model as its renderer has it,
   in its material's pictures, dyed leather, trims, elytra; heads and blocks on the head; items in either hand
   in the game's pose for it, at the stage of being used they are at (a bow drawn, a crossbow loaded). A mob

@@ -208,6 +208,7 @@ public final class ModelDumper {
                 }
             }
             file.add("skulls", dumper.skulls());
+            file.add("stuck", dumper.stuck());
             file.add("equipment", dumper.equipment());
             file.add("equippable", dumper.equippable());
             file.add("trims", dumper.trims());
@@ -216,6 +217,7 @@ public final class ModelDumper {
             file.add("consumables", dumper.consumables());
             file.add("font", dumper.font());
             file.add("particleSprites", dumper.particleSprites());
+            file.add("fontWidths", dumper.fontWidths());
         }
         JsonArray blockModels = new JsonArray();
         JsonObject blocks = new JsonObject();
@@ -675,6 +677,43 @@ public final class ModelDumper {
         return skulls;
     }
 
+    /**
+     * What sticks in a player (StuckInBodyLayer): the bee stinger's model, under no pose, and where the game puts four
+     * arrows and three stingers in one whose id is 7, each as its model's matrix in the player's space:
+     * {@code { stinger, id, arrows: [m], stingers: [m] }}.
+     */
+    private JsonObject stuck() {
+        JsonObject out = new JsonObject();
+        DumpPlayer player = new DumpPlayer(this.level, false);
+        EntityRenderer renderer = this.minecraft.getEntityRenderDispatcher().getRenderer(player);
+        net.minecraft.client.renderer.entity.state.AvatarRenderState state = (net.minecraft.client.renderer.entity.state.AvatarRenderState) renderer.createRenderState(player, 1.0F);
+        state.id = 7;
+        state.arrowCount = 4;
+        state.stingerCount = 3;
+        JsonArray arrows = new JsonArray();
+        JsonArray stingers = new JsonArray();
+        for (Layer layer : this.submitEntity(renderer, state, 0, 0, 0, 0)) {
+            if (layer.texture == null || layer.matrix == null) {
+                continue;
+            }
+            if (layer.texture.endsWith("entity/projectiles/arrow.png")) {
+                arrows.add(numbers(layer.matrix));
+            } else if (layer.texture.endsWith("entity/bee/bee_stinger.png")) {
+                stingers.add(numbers(layer.matrix));
+                if (!out.has("stinger")) {
+                    float[] placed = layer.matrix;
+                    layer.matrix = new Matrix4f().get(new float[16]);
+                    out.add("stinger", layer.json(this));
+                    layer.matrix = placed;
+                }
+            }
+        }
+        out.addProperty("id", 7);
+        out.add("arrows", arrows);
+        out.add("stingers", stingers);
+        return out;
+    }
+
     /** What each equipment asset is drawn with: {@code { iron: { humanoid: [{ tex, dye?, player? }] } }} (dye: the colour undyed, 0 for not drawn). */
     private JsonObject equipment() {
         JsonObject out = new JsonObject();
@@ -831,6 +870,35 @@ public final class ModelDumper {
                 out.add(name, sprites);
             }
         }
+        return out;
+    }
+
+    /**
+     * How wide the client's font makes each printable ASCII character ({@code Font.width}), and a few lines split at
+     * a width ({@code Font.split}): what text is measured and wrapped by, to hold the viewer's against.
+     */
+    private JsonObject fontWidths() {
+        JsonObject out = new JsonObject();
+        var font = this.minecraft.font;
+        JsonObject widths = new JsonObject();
+        for (char c = ' '; c < 127; c++) {
+            widths.addProperty(String.valueOf(c), font.width(String.valueOf(c)));
+        }
+        out.add("widths", widths);
+        JsonArray splits = new JsonArray();
+        for (String text : List.of("A longer line of text that wraps at a narrow width", "A longer line of")) {
+            JsonArray lines = new JsonArray();
+            for (var line : font.split(net.minecraft.network.chat.Component.literal(text), 80)) {
+                StringBuilder chars = new StringBuilder();
+                line.accept((index, style, codepoint) -> {
+                    chars.appendCodePoint(codepoint);
+                    return true;
+                });
+                lines.add(chars.toString());
+            }
+            splits.add(lines);
+        }
+        out.add("splits80", splits);
         return out;
     }
 
@@ -1117,7 +1185,10 @@ public final class ModelDumper {
 
     /** The displays items are written in besides the ground's, by the name the viewer asks for them by. */
     private static final Map<String, ItemDisplayContext> DISPLAYS = new TreeMap<>(Map.of("fixed", ItemDisplayContext.FIXED, "hand", ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
-            "lefthand", ItemDisplayContext.THIRD_PERSON_LEFT_HAND, "head", ItemDisplayContext.HEAD));
+            "lefthand", ItemDisplayContext.THIRD_PERSON_LEFT_HAND, "head", ItemDisplayContext.HEAD,
+            // (and the others an item display may show its item in)
+            "none", ItemDisplayContext.NONE, "gui", ItemDisplayContext.GUI, "firstperson_righthand", ItemDisplayContext.FIRST_PERSON_RIGHT_HAND,
+            "firstperson_lefthand", ItemDisplayContext.FIRST_PERSON_LEFT_HAND, "on_shelf", ItemDisplayContext.ON_SHELF));
 
     /**
      * Every item's model: what it is on the ground (ItemDisplayContext.GROUND), and for each other display

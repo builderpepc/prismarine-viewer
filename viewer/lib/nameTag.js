@@ -210,4 +210,4 @@ function formatted (text, style) {
   return runs
 }
 
-module.exports = { NameTag, componentRuns, plain, tagKey, tagHeight, textColor }
+module.exports = { NameTag, componentRuns, plain, tagKey, tagHeight, textColor, quadsMesh, glyphCorners }

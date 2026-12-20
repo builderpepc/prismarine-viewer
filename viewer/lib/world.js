@@ -73,6 +73,19 @@ function unpackStates (packed, palette, out) {
   return out
 }
 
+// What colours a beacon's beam, as DyeColor.getTextureDiffuseColor (BeaconBeamBlock: stained glass and its panes,
+// and the beacon itself, white), by dye
+const DYE_COLOURS = { white: 0xF9FFFE, orange: 0xF9801D, magenta: 0xC74EBD, light_blue: 0x3AB3DA, yellow: 0xFED83D, lime: 0x80C71F, pink: 0xF38BAA, gray: 0x474F52, light_gray: 0x9D9D97, cyan: 0x169C9C, purple: 0x8932B8, blue: 0x3C44AA, brown: 0x835432, green: 0x5E7C16, red: 0xB02E26, black: 0x1D1D21 }
+function beamColour (name) {
+  if (name === 'beacon') return DYE_COLOURS.white
+  const dye = /^(.+)_stained_glass(_pane)?$/.exec(name ?? '')?.[1]
+  return dye ? DYE_COLOURS[dye] : undefined
+}
+// ARGB.average, of opaque colours
+const averageColour = (a, b) => (((a >> 16 & 255) + (b >> 16 & 255)) >> 1) << 16 | (((a >> 8 & 255) + (b >> 8 & 255)) >> 1) << 8 | (((a & 255) + (b & 255)) >> 1)
+// The blocks a beacon's pyramid is of (the beacon_base_blocks tag)
+const BEACON_BASE = new Set(['iron_block', 'gold_block', 'emerald_block', 'diamond_block', 'netherite_block'])
+
 class World {
   constructor (version) {
     this.unpacked = new Map() // section -> its block states
@@ -331,6 +344,60 @@ class World {
     column.setSkyLight(loc, sky)
   }
 
+  // A beacon's beam as the client has it once it has looked up its column (BeaconBlockEntity.tick, a scan
+  // finished, and updateBase): { levels, sections: [[colour, height], ...] }, the sections up from the beacon, none
+  // where something stops the beam or the beacon stands on no pyramid; null where the column is not loaded
+  beamAt (x, y, z) {
+    const column = this.columnAt(x, z)
+    if (!column) return null
+    const minY = column.minY ?? 0
+    const height = column.worldHeight ?? 256
+    // (WORLD_SURFACE: just above the highest block that is not air)
+    let surface = minY
+    for (let at = minY + height - 1; at >= minY; at--) {
+      if ((at & 15) === 15 && !column.sections[(at - minY) >> 4]) { at -= 15; continue }
+      if (!this.lightInfoOf(this.stateAt(x, at, z)).air) { surface = at + 1; break }
+    }
+    const sections = []
+    let last = null
+    for (let at = y; at <= surface; at++) {
+      const stateId = this.stateAt(x, at, z) ?? 0
+      const name = this.blocksByStateId[stateId]?.name
+      const colour = beamColour(name)
+      if (colour !== undefined) {
+        // (the first block that colours it after the beacon does so wholly; each after, half and half)
+        if (sections.length <= 1) {
+          last = [colour, 1]
+          sections.push(last)
+        } else if (colour === last[0]) {
+          last[1]++
+        } else {
+          last = [averageColour(last[0], colour), 1]
+          sections.push(last)
+        }
+      } else {
+        if (!last || (this.lightInfoOf(stateId).filter >= 15 && name !== 'bedrock')) {
+          sections.length = 0
+          break
+        }
+        last[1]++
+      }
+    }
+    // (BeaconBlockEntity.updateBase: how many whole layers of the pyramid under it are of the blocks a beacon stands on)
+    let levels = 0
+    for (let step = 1; step <= 4 && y - step >= minY; step++) {
+      let whole = true
+      for (let bx = x - step; bx <= x + step && whole; bx++) {
+        for (let bz = z - step; bz <= z + step && whole; bz++) {
+          whole = BEACON_BASE.has(this.blocksByStateId[this.stateAt(bx, y - step, bz)]?.name)
+        }
+      }
+      if (!whole) break
+      levels = step
+    }
+    return { levels, sections: levels > 0 ? sections : [] }
+  }
+
   // The block state at a position; undefined where the chunk is not loaded
   stateAt (x, y, z) {
     const column = this.columnAt(x, z)
@@ -400,6 +467,22 @@ class World {
     const states = container.value !== undefined ? [container.value] : container.palette
     if (!Array.isArray(states)) return true
     return states.some(state => !this.blockCache[state] || shows(this.blockCache[state]))
+  }
+
+  // The block of a state wherever it is (an entity's: a display's, a falling block's, bits of a broken one): the
+  // one met in the world where it has been, else made from the state alone
+  blockOfStateId (stateId) {
+    const known = this.blockCache[stateId]
+    if (known) return known
+    try {
+      const block = this.Block.fromStateId(stateId, 0)
+      block.isCube = isCube(block.shapes)
+      block.emitLight = lightEmission(block.name, block.getProperties?.() ?? {}, this.blocksByStateId?.[stateId]?.emitLight)
+      this.blockCache[stateId] = block
+      return block
+    } catch {
+      return null
+    }
   }
 
   // The block of a state, made from the first place it is met at (x and z within the column)

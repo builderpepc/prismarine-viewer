@@ -2504,14 +2504,10 @@ class ParticleEngine {
     return this.create(kind, x, y, z, xd, yd, zd, data)
   }
 
-  // The terrain atlas, which bits of blocks are drawn from (sampled texel by texel)
+  // The terrain atlas, which bits of blocks are drawn from (sampled texel by texel: the viewer's copy of it)
   setBlockAtlas (texture) {
-    if (!texture || this.blockAtlasSource === texture) return
-    this.blockAtlasSource = texture
-    this.blockAtlas = texture.clone()
-    this.blockAtlas.magFilter = THREE.NearestFilter
-    this.blockAtlas.minFilter = THREE.NearestFilter
-    this.blockAtlas.needsUpdate = true
+    if (!texture || this.blockAtlas === texture) return
+    this.blockAtlas = texture
     for (const [key, mesh] of Object.entries(this.meshes)) if (key.startsWith('blocks')) mesh.material.uniforms.map.value = this.blockAtlas
   }
 
