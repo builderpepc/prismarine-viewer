@@ -1,5 +1,7 @@
 /** Scenes added after the sweeps: each list in index.ts is closed, so new scenes go here, at the end. */
 import type { Scene } from "../scene.js";
+import { blocks, rowScene } from "./blocks.js";
+import { STATED } from "./states.js";
 import { mobScene } from "./world.js";
 
 /**
@@ -65,4 +67,7 @@ const youngVariants = mobScene("babies-variants", [
   ["zombie_villager", 'VillagerData:{type:"minecraft:snow",profession:"minecraft:none",level:1},IsBaby:1b,PersistenceRequired:1b'],
 ]);
 
-export const LATE_SCENES: Scene[] = [ghostHolders, behindGlass, ...babyScenes, youngVariants];
+// (every block with a state of its own in another state than its default: states.ts)
+const stateScenes = STATED.map((names, index) => rowScene(`states-${index + 1}`, ["sweep"], blocks(names), 10));
+
+export const LATE_SCENES: Scene[] = [ghostHolders, behindGlass, ...babyScenes, youngVariants, ...stateScenes];
