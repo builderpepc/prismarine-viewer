@@ -795,4 +795,23 @@ const newerBlocks = rowScene(
   9,
 );
 
-export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking, swirls, newMobs, bigMobs, boats, moreMobs, projectiles, breezes, oddities, newerBlocks];
+// The blocks of the latest updates: the pale garden's, the dry and the copper ones
+const recentBlocks = rowScene(
+  "blocks-recent",
+  ["entities"],
+  [
+    // (hanging moss hangs from something, or the next update to its neighbours breaks it)
+    { extra: [[[0, 3, 0], "pale_moss_block"], [[0, 2, 0], "pale_hanging_moss[tip=false]"], [[0, 1, 0], "pale_hanging_moss"]] },
+    ...blocks([
+      "pale_moss_carpet", "pale_moss_carpet[bottom=false,north=tall,east=low]", "resin_clump[down=true]",
+      "open_eyeblossom", "closed_eyeblossom", "leaf_litter[segment_amount=4]", "wildflowers[flower_amount=3,facing=east]", "short_dry_grass",
+      "tall_dry_grass", "cactus_flower", "golden_dandelion", "copper_lantern",
+      "copper_torch", "exposed_lightning_rod", "copper_bars[north=true,south=true]", "copper_chain[axis=x]", "pale_oak_shelf",
+      "copper_chest", "weathered_copper_chest[facing=east]",
+    ]),
+    { extra: [[[0, 2, 0], "cut_copper"], [[0, 1, 0], "copper_lantern[hanging=true]"]] },
+  ],
+  11,
+);
+
+export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking, swirls, newMobs, bigMobs, boats, moreMobs, projectiles, breezes, oddities, newerBlocks, recentBlocks];

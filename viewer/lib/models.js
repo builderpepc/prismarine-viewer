@@ -502,11 +502,11 @@ function onBlockSide (element, face) {
 
 // The whole tile a face's texture is cut from, in atlas coordinates: { u, v, su, sv }. A face's texture
 // is the part of the tile its "uv" names (modelsBuilder.js), with the tile's centre kept in bu, bv.
-function tileRect (eFace, element, face) {
+// The uv a face has when the model gives none: its place on the block's side
+function placeUv (element, face) {
   const from = element.from
   const to = element.to
-  // the uv a face has when the model gives none: its place on the block's side
-  const uv = eFace.uv ?? {
+  return {
     north: [16 - to[0], 16 - to[1], 16 - from[0], 16 - from[1]],
     east: [from[2], 16 - to[1], to[2], 16 - from[1]],
     south: [from[0], 16 - to[1], to[0], 16 - from[1]],
@@ -514,6 +514,28 @@ function tileRect (eFace, element, face) {
     up: [from[0], from[2], to[0], to[2]],
     down: [from[0], 16 - to[2], to[0], 16 - from[2]]
   }[face]
+}
+
+// A uv-locked side face's place on its texture, for a block turned about y alone (lockedFaceUv: where it now lies on
+// the block's side), as the model's own uv has it against the place it would have: a face that gives its texture
+// mirrored (a mossy carpet's side) keeps it mirrored
+function lockedUv (eFace, element, face, locked) {
+  if (!eFace.uv) return locked
+  // (the place as the game writes it, FaceBakery.defaultFaceUV, as the model's uv and lockedFaceUv have it: on the
+  // east side from high z to low, where placeUv has it the other way round for its own order of the corners)
+  const place = face === 'east'
+    ? [16 - element.to[2], 16 - element.to[1], 16 - element.from[2], 16 - element.from[1]]
+    : placeUv(element, face)
+  const along = (axis) => {
+    const span = place[axis + 2] - place[axis]
+    if (Math.abs(span) < 1e-9) return locked[axis]
+    return eFace.uv[axis] + (locked[axis] - place[axis]) * (eFace.uv[axis + 2] - eFace.uv[axis]) / span
+  }
+  return [along(0), along(1)]
+}
+
+function tileRect (eFace, element, face) {
+  const uv = eFace.uv ?? placeUv(element, face)
   const texture = eFace.texture
   const du = uv[2] - uv[0]
   const dv = uv[3] - uv[1]
@@ -633,6 +655,8 @@ function prepareElement (faces, world, block, element, globalMatrix, globalShift
     const { u, v, su, sv } = eFace.texture
     // "uvlock": the texture keeps to the world's axes however the model is turned (stairs, fences, walls)
     const tile = (uvlock && globalMatrix) ? tileRect(eFace, element, face) : null
+    // (a side of a block turned about y alone keeps its own uv, mirrored or not: its turn on its texture is none)
+    const upright = matmul3(globalMatrix, [0, 1, 0])[1] > 0.5
     const r = eFace.rotation || 0
     const uvcs = Math.cos(r * Math.PI / 180)
     const uvsn = -Math.sin(r * Math.PI / 180)
@@ -646,7 +670,7 @@ function prepareElement (faces, world, block, element, globalMatrix, globalShift
       vertex = vecadd3(matmul3(localMatrix, vertex), localShift)
       vertex = vecadd3(matmul3(globalMatrix, vertex), globalShift)
       if (tile) {
-        const locked = lockedFaceUv(dir, vertex)
+        const locked = upright && Math.abs(dir[1]) < 0.5 ? lockedUv(eFace, element, face, lockedFaceUv(dir, vertex)) : lockedFaceUv(dir, vertex)
         uvs.push(tile.u + insetUv(locked[0] / 16) * tile.su, tile.v + insetUv(locked[1] / 16) * tile.sv)
       } else {
         const baseu = (pos[3] - 0.5) * uvcs - (pos[4] - 0.5) * uvsn + 0.5
@@ -1141,4 +1165,4 @@ function getModelVariants (block, blockStates) {
   return { slots: [], multipart: false }
 }
 
-module.exports = { facing, getSectionGeometry, particleOf, blockModelFaces, cardinalShade, CARDINAL, rescaleRotation, insetUv, fluidFlow, ownFluidHeight, elemFaces, wholeSixteenths, lightingCorners }
+module.exports = { facing, lockedUv, getSectionGeometry, particleOf, blockModelFaces, cardinalShade, CARDINAL, rescaleRotation, insetUv, fluidFlow, ownFluidHeight, elemFaces, wholeSixteenths, lightingCorners }

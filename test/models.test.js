@@ -204,3 +204,18 @@ describe('the way a face looks', () => {
     expect(facing(element, 'east', null, null, null, null).map(Math.round)).toEqual([1, 0, 0])
   })
 })
+
+describe("a uv-locked side's place on its texture", () => {
+  const { lockedUv } = require('../viewer/lib/models')
+  // (a block turned about y: a side face keeps the model's own uv, FaceBakery; lockedFaceUv gives where it lies)
+  test("is the model's own where the model gives the place", () => {
+    const element = { from: [8, 8, 8], to: [16, 16, 16] }
+    expect(lockedUv({ uv: [0, 0, 8, 8] }, element, 'east', [0, 0])).toEqual([0, 0])
+    expect(lockedUv({ uv: [0, 0, 8, 8] }, element, 'east', [8, 8])).toEqual([8, 8])
+  })
+  test('stays mirrored where the model mirrors it (a mossy carpet side)', () => {
+    const element = { from: [0, 0, 0.1], to: [16, 16, 0.1] }
+    expect(lockedUv({ uv: [16, 0, 0, 16] }, element, 'north', [0, 0])).toEqual([16, 0])
+    expect(lockedUv({ uv: [16, 0, 0, 16] }, element, 'north', [16, 16])).toEqual([0, 16])
+  })
+})
