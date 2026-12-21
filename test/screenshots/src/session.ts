@@ -49,6 +49,9 @@ const PROPERTIES: Record<string, string> = {
   "simulation-distance": "4",
   // (a server with no one on it pauses after a minute by default, force-loaded chunks and all)
   "pause-when-empty-seconds": "0",
+  // (no watchdog: saving the whole scene world at the end of its build is one tick, and takes over the minute after
+  // which the watchdog takes the server for hung and shuts it down)
+  "max-tick-time": "-1",
   motd: "screenshot tests",
 };
 
