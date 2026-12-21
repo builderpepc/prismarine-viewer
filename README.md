@@ -393,8 +393,10 @@ Minecraft 26.1.2 (the class, shader or data file is named in the code):
   drawn.)
 - **Energy swirls** over charged creepers and withers at half their health or less (`EnergySwirlLayer`), sliding
   with their age, unlit and added to what is behind, and a breeze's wind (`BreezeWindLayer`), sliding, blended over
-  what is behind in the breeze's light (its idle animation, its rods and wind turning, is not played, so a breeze is
-  not yet in the screenshot tests); a wither's side heads turned as the client turns them (towards
+  what is behind in the breeze's light, its idle animation playing (`viewer/lib/keyframes.js`: the game's keyframe
+  animations, dumped, as `KeyframeAnimation` plays them; not where the world is frozen, where the client never starts
+  it). A breeze is not yet in the screenshot tests: its rods and wind come out a little unlike the game's. A wither's
+  side heads turned as the client turns them (towards
   their targets, else the body, from where they first were), its ribcage and tail swinging with its age.
 - **End crystals** bob and spin by their own clock (`EndCrystalModel`), without their base where they have none,
   and draw their beam to the block they aim at (`EnderDragonRenderer.submitCrystalBeams`).

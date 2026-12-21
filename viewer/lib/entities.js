@@ -9,6 +9,7 @@ const { getItemMesh, animateItem } = require('./entity/Item')
 const { dispose3 } = require('./dispose')
 const { javaRandom } = require('./blockRandom')
 const { FishingLine, handPosition } = require('./fishing')
+const { animateParts } = require('./keyframes')
 const { loadTexture } = globalThis.isElectron ? require('./utils.electron.js') : require('./utils')
 const { gameData, buildLayers, gameEntity, gamePartCubes, slideSwirls, hasGameModel, gameModelFar, gameModelBox, variantNames, gameEntityMesh, poseGameModel, showSkinParts, hangCape, flapCape, rotateGameModelPart, faceGameModel, REST_AGE, withTexture, texturePath, saddle, wearOnBody } = require('./gameModels')
 const { flameMesh, faceFlames } = require('./entity/flame')
@@ -169,6 +170,8 @@ function dress (mesh, entity) {
   if (mesh.gameModel.avatar) showSkinParts(mesh, meta.player_mode_customisation ?? 127)
   // (EnderMan's DATA_CREEPY: angry)
   mesh.creepy = !!meta.creepy
+  // (a bat's: resting)
+  mesh.batFlags = meta.flags
   holdWhat(mesh)
 }
 
@@ -589,6 +592,21 @@ function mapTexture (colors, texture) {
   return made
 }
 
+// The keyframe animations an entity plays at a moment, as its model's setupAnim has them: [[animation, millis, scale]].
+// A breeze always idles (Breeze.tick: from its first tick; in a frozen world it never ticks, so never starts). A bat
+// flies, or rests (its flags' bit 1), each from when it began to (Bat.setupAnimationStates).
+function keyframeAnimations (mesh, moment) {
+  const animations = gameData()?.animations
+  if (!animations) return []
+  if (mesh.entityName === 'breeze') return [[animations['BreezeAnimation.IDLE'], Math.max(0, moment.age - 1) * 50]]
+  if (mesh.entityName === 'bat') {
+    const resting = (Number(mesh.batFlags ?? 0) & 1) !== 0
+    if (mesh.batState?.resting !== resting) mesh.batState = { resting, since: moment.age }
+    return [[animations[resting ? 'BatAnimation.BAT_RESTING' : 'BatAnimation.BAT_FLYING'], Math.max(0, moment.age - mesh.batState.since) * 50]]
+  }
+  return []
+}
+
 // WitherBossModel.setupAnim: a wither's ribcage and tail swing with its age
 function swingWither (mesh, age) {
   const anim = Math.cos(age * 0.1)
@@ -863,6 +881,12 @@ function poseLiving (mesh, moment) {
     mesh.hasSwirls ??= hasSwirl(mesh)
     if (mesh.hasSwirls) slideSwirls(mesh, moment.age)
     if (mesh.entityName === 'wither') swingWither(mesh, moment.age)
+    // (the game's keyframe animations an entity plays: keyframes.js)
+    const playing = mesh.worldFrozen ? [] : keyframeAnimations(mesh, moment)
+    if (playing.length > 0 || mesh.animated) {
+      mesh.animated = playing.length > 0
+      animateParts(mesh.gameModel.parts, playing)
+    }
     // (EndermanModel.setupAnim: an enderman carrying a block holds its arms out under it)
     if (mesh.carried?.state && mesh.entityName === 'enderman') {
       rotateGameModelPart(mesh, 'right_arm', [-0.5 / DEGREE, 0, 0.05 / DEGREE])
@@ -1322,6 +1346,8 @@ class Entities {
     living.advance(ticks, { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z, yaw: player && look !== undefined ? Math.PI - (record.yaw ?? look) : undefined })
     let moment = living.moment()
     if (this.stillItems) moment = heldMoment(moment, this.hold ?? {})
+    // (what the client does not tick in a frozen world, such as the keyframe animations it starts as it ticks)
+    mesh.worldFrozen = !!this.ticking?.frozen
     // The head's yaw less the body's, as the game counts, and its pitch positive down: both the other way
     // round in the viewer's angles
     let body = record.yaw

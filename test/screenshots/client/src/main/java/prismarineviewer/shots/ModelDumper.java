@@ -242,6 +242,7 @@ public final class ModelDumper {
             file.add("mapColours", mapColours);
             file.add("skulls", dumper.skulls());
             file.add("stuck", dumper.stuck());
+            file.add("animations", animations());
             file.add("equipment", dumper.equipment());
             file.add("equippable", dumper.equippable());
             file.add("trims", dumper.trims());
@@ -722,6 +723,68 @@ public final class ModelDumper {
             }
         }
         return skulls;
+    }
+
+    /**
+     * The game's keyframe animations (net.minecraft.client.animation.definitions), by class and field
+     * ({@code BreezeAnimation.IDLE}): {@code { length, looping, bones: { part: [{ target, keyframes: [[time, pre, post,
+     * interpolation]] }] } }}, target {@code position}, {@code rotation} or {@code scale} and the values as the
+     * channels have them (KeyframeAnimations: positions with y the other way, rotations in radians, scales less 1),
+     * interpolation {@code linear} or {@code catmullrom}.
+     */
+    private static JsonObject animations() {
+        JsonObject out = new JsonObject();
+        String[] classes = {"ArmadilloAnimation", "BabyArmadilloAnimation", "BabyAxolotlAnimation", "BabyRabbitAnimation", "BatAnimation", "BreezeAnimation", "CamelAnimation", "CamelBabyAnimation", "CopperGolemAnimation", "CreakingAnimation", "FoxBabyAnimation", "FrogAnimation", "NautilusAnimation", "RabbitAnimation", "SnifferAnimation", "WardenAnimation"};
+        for (String name : classes) {
+            Class<?> owner;
+            try {
+                owner = Class.forName("net.minecraft.client.animation.definitions." + name);
+            } catch (ClassNotFoundException missing) {
+                continue;
+            }
+            for (java.lang.reflect.Field field : owner.getFields()) {
+                if (field.getType() != net.minecraft.client.animation.AnimationDefinition.class || !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                    continue;
+                }
+                try {
+                    net.minecraft.client.animation.AnimationDefinition definition = (net.minecraft.client.animation.AnimationDefinition) field.get(null);
+                    JsonObject animation = new JsonObject();
+                    animation.addProperty("length", definition.lengthInSeconds());
+                    animation.addProperty("looping", definition.looping());
+                    JsonObject bones = new JsonObject();
+                    for (Map.Entry<String, List<net.minecraft.client.animation.AnimationChannel>> bone : definition.boneAnimations().entrySet()) {
+                        JsonArray channels = new JsonArray();
+                        for (net.minecraft.client.animation.AnimationChannel channel : bone.getValue()) {
+                            JsonObject one = new JsonObject();
+                            var target = channel.target();
+                            one.addProperty("target", target == net.minecraft.client.animation.AnimationChannel.Targets.POSITION ? "position" : target == net.minecraft.client.animation.AnimationChannel.Targets.ROTATION ? "rotation" : "scale");
+                            JsonArray keyframes = new JsonArray();
+                            for (net.minecraft.client.animation.Keyframe keyframe : channel.keyframes()) {
+                                JsonArray frame = new JsonArray();
+                                frame.add(keyframe.timestamp());
+                                for (org.joml.Vector3fc value : new org.joml.Vector3fc[] {keyframe.preTarget(), keyframe.postTarget()}) {
+                                    JsonArray xyz = new JsonArray();
+                                    xyz.add(value.x());
+                                    xyz.add(value.y());
+                                    xyz.add(value.z());
+                                    frame.add(xyz);
+                                }
+                                frame.add(keyframe.interpolation() == net.minecraft.client.animation.AnimationChannel.Interpolations.CATMULLROM ? "catmullrom" : "linear");
+                                keyframes.add(frame);
+                            }
+                            one.add("keyframes", keyframes);
+                            channels.add(one);
+                        }
+                        bones.add(bone.getKey(), channels);
+                    }
+                    animation.add("bones", bones);
+                    out.add(name + "." + field.getName(), animation);
+                } catch (IllegalAccessException problem) {
+                    // (none: the fields are public)
+                }
+            }
+        }
+        return out;
     }
 
     /**
