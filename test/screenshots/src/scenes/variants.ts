@@ -14,6 +14,32 @@ const villager = (type: string, profession: string): string => `VillagerData:{ty
 // (TropicalFish.packVariant: its size and pattern, then its two colours)
 const fish = (size: number, pattern: number, base: number, patterned: number): string => `Variant:${size | (pattern << 8) | (base << 16) | (patterned << 24)}`;
 
+const PAINTINGS = [
+  "alban", "aztec", "aztec2", "backyard", "baroque", "bomb", "bouquet", "burning_skull",
+  "bust", "cavebird", "changing", "cotan", "courbet", "creebet", "dennis", "donkey_kong",
+  "earth", "endboss", "fern", "fighters", "finding", "fire", "graham", "humble",
+  "kebab", "lowmist", "match", "meditative", "orb", "owlemons", "passage", "pigscene",
+  "plant", "pointer", "pond", "pool", "prairie_ride", "sea", "skeleton", "skull_and_roses",
+  "stage", "sunflowers", "sunset", "tides", "unpacked", "void", "wanderer", "wasteland",
+  "water", "wind", "wither",
+];
+
+/** Paintings on a wall, five across and four high, each in a space of five blocks a side (the largest are four). */
+function paintingScene(name: string, variants: string[]): Scene {
+  return {
+    name,
+    tags: ["entities", "objects"],
+    build(builder) {
+      builder.fill([-13, -1, -12], [12, -1, 3], "smooth_stone");
+      builder.fill([-13, 0, 3], [12, 19, 3], "white_concrete");
+      variants.forEach((variant, index) => {
+        builder.summonRaw("painting", [-10 + (index % 5) * 5, 16 - Math.floor(index / 5) * 5, 2], `{facing:2b,variant:"minecraft:${variant}"}`);
+      });
+      builder.view("wall", [0, 9.5, -16], [0, 9.5, 2.5]);
+    },
+  };
+}
+
 export const VARIANT_SCENES: Scene[] = [
   mobScene("variants-cats", CATS.map((name) => ["cat", reg(name)])),
   mobScene("variants-wolves-frogs", [...WOLVES.map((name): [string, string] => ["wolf", reg(name)]), ...CLIMATES.map((name): [string, string] => ["frog", reg(name)])]),
@@ -35,4 +61,5 @@ export const VARIANT_SCENES: Scene[] = [
   mobScene("variants-villager-types", TYPES.map((type) => ["villager", villager(type, "farmer")])),
   mobScene("variants-zombie-villagers", TYPES.map((type, n) => ["zombie_villager", `${villager(type, PROFESSIONS[n * 2] ?? "none")},PersistenceRequired:1b`])),
   mobScene("variants-tropical-fish", [0, 1, 2, 3, 4, 5].flatMap((pattern) => [["tropical_fish", fish(0, pattern, pattern, 15 - pattern)] as [string, string], ["tropical_fish", fish(1, pattern, 14 - pattern, pattern + 1)] as [string, string]])),
+  ...[0, 1, 2].map((part) => paintingScene(`variants-paintings-${part + 1}`, PAINTINGS.slice(part * 20, part * 20 + 20))),
 ];
