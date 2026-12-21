@@ -4,6 +4,7 @@
  */
 import type { Scene } from "../scene.js";
 
+import { mobScene } from "./world.js";
 import { breaking, fishing } from "./among.js";
 const LATE = ["late"];
 const invisibleForever = 'active_effects:[{id:"minecraft:invisibility",duration:-1,show_particles:0b}]';
@@ -682,4 +683,39 @@ const swirls: Scene = {
   },
 };
 
-export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking, swirls];
+/** The mobs no other scene has: newer ones, and the large ones apart. */
+const newMobs = mobScene("mobs-new", [
+  ["allay"],
+  ["armadillo"],
+  ["copper_golem"],
+  ["creaking"],
+  ["goat"],
+  ["glow_squid"],
+  ["tadpole"],
+  ["zoglin", "IsBaby:0b"],
+  ["nautilus"],
+  ["zombie_nautilus"],
+]);
+const bigMobs = mobScene("mobs-big", [["sniffer"], ["warden"], ["elder_guardian"]], 5);
+
+/** Every boat and raft, with and without a chest. */
+const boats: Scene = {
+  name: "boats",
+  tags: ["entities", ...LATE],
+  build(builder) {
+    builder.fill([-14, -1, -6], [14, -1, 8], "smooth_stone");
+    const woods = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak"];
+    woods.forEach((wood, index) => {
+      const x = -12 + index * 3;
+      builder.summonRaw(`${wood}_boat`, [x + 0.5, 0, 0.5], `{NoGravity:1b,Rotation:[${index * 20}f,0f]}`);
+      builder.summonRaw(`${wood}_chest_boat`, [x + 0.5, 0, 4.5], `{NoGravity:1b,Rotation:[${index * 20 + 10}f,0f]}`);
+    });
+    builder.summonRaw("bamboo_raft", [15.5, 0, 0.5], "{NoGravity:1b,Rotation:[30f,0f]}");
+    builder.summonRaw("bamboo_chest_raft", [15.5, 0, 4.5], "{NoGravity:1b,Rotation:[60f,0f]}");
+    builder.view("front", [0, 4, -9], [0, 0, 2.5]);
+    builder.view("left", [-8, 2.5, -3], [-8, 0, 2.5]);
+    builder.view("right", [11, 2.5, -3], [12, 0, 2.5]);
+  },
+};
+
+export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking, swirls, newMobs, bigMobs, boats];

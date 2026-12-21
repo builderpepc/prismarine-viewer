@@ -334,6 +334,8 @@ Minecraft 26.1.2 (the class, shader or data file is named in the code):
   sheep's colour and whether it
   is shorn, a villager's type and trade, cats, wolves, cows and the other registry variants, horses,
   armour stand parts and pose); heads turn and nod and limbs swing by what the file says of each part;
+  a creature's body starts where its head faced as it came and turns after its yaw as the game's does, and
+  a guardian's eye follows the camera;
   item frames, paintings, boats, minecarts with their loads, experience orbs; banners, heads, bells,
   pots, hanging signs, lecterns' and enchanting tables' books, beds, chests, signs, shulker boxes;
   dropped items and items in frames under the game's pose for that display (a dropped item turned by

@@ -203,6 +203,24 @@ function rememberMaps (bot, packet) {
   bot._client.on('map', (map) => rememberMaps(bot, map))
 }
 
+/**
+ * Keep the yaw each entity's head had as it came (ClientboundAddEntityPacket's yHeadRot, which minecraft-data calls
+ * headPitch and mineflayer does not keep), as the client's own body starts at it (recreateFromPacket); with a packet,
+ * take it in, with none begin listening, as soon as the bot is made
+ */
+function rememberSpawnHeads (bot, packet) {
+  if (packet) {
+    if (typeof packet.headPitch !== 'number') return
+    // (as mineflayer gives yaws: conversions.fromNotchianYawByte)
+    const yaw = Math.PI - packet.headPitch * 2 * Math.PI / 256
+    ;(bot.viewerSpawnHeads ??= new Map()).set(packet.entityId, ((yaw % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI))
+    return
+  }
+  if (bot.viewerSpawnHeadsWatched || !bot._client) return
+  bot.viewerSpawnHeadsWatched = true
+  bot._client.on('spawn_entity', (spawn) => rememberSpawnHeads(bot, spawn))
+}
+
 // The explosions of a firework rocket in flight, from the item its metadata carries (the fireworks component):
 // [{ shape, colors, fadeColors, hasTrail, hasTwinkle }]
 function rocketExplosions (bot, e) {
@@ -429,7 +447,7 @@ function bedFacing (bot, entity) {
 }
 
 function entityDescription (bot, e) {
-  return { id: e.id, name: e.name, ...(e.name === 'falling_block' && bot.viewerObjectData?.has(e.id) ? { blockState: bot.viewerObjectData.get(e.id) } : {}), ...(e.name === 'fishing_bobber' && bot.viewerObjectData?.has(e.id) ? { owner: bot.viewerObjectData.get(e.id) } : {}), bedFacing: bedFacing(bot, e), pos: e.position, pitch: e.pitch, yaw: e.yaw, headYaw: e.headYaw, width: e.width, height: e.height, username: e.username, riding: isRiding(bot, e), vehicle: isRiding(bot, e) ? e.vehicle.id : null, leashHolder: leashHolderOf(bot, e) ?? null, ...droppedItem(bot.registry, e), ...entityLook(bot.registry, e), equipment: e === bot.entity ? ownEquipment(bot) : entityEquipment(bot.registry, e), nameTag: entityNameTag(bot, e), outlineColor: entityOutlineColor(bot, e), ...playerSkin(bot, e) }
+  return { id: e.id, name: e.name, ...(bot.viewerSpawnHeads?.has(e.id) ? { spawnHeadYaw: bot.viewerSpawnHeads.get(e.id) } : {}), ...(e.name === 'falling_block' && bot.viewerObjectData?.has(e.id) ? { blockState: bot.viewerObjectData.get(e.id) } : {}), ...(e.name === 'fishing_bobber' && bot.viewerObjectData?.has(e.id) ? { owner: bot.viewerObjectData.get(e.id) } : {}), bedFacing: bedFacing(bot, e), pos: e.position, pitch: e.pitch, yaw: e.yaw, headYaw: e.headYaw, width: e.width, height: e.height, username: e.username, riding: isRiding(bot, e), vehicle: isRiding(bot, e) ? e.vehicle.id : null, leashHolder: leashHolderOf(bot, e) ?? null, ...droppedItem(bot.registry, e), ...entityLook(bot.registry, e), equipment: e === bot.entity ? ownEquipment(bot) : entityEquipment(bot.registry, e), nameTag: entityNameTag(bot, e), outlineColor: entityOutlineColor(bot, e), ...playerSkin(bot, e) }
 }
 
 // Who holds an entity's lead, by id, or undefined. The server says so in an attach_entity packet, which
@@ -598,6 +616,7 @@ class WorldView extends EventEmitter {
       entityGone: function (e) {
         worldView.emitter.emit('entity', { id: e.id, delete: true })
         bot.viewerObjectData?.delete(e.id)
+        bot.viewerSpawnHeads?.delete(e.id)
       },
       chunkColumnLoad: function (pos) {
         worldView.loadChunk(pos)
@@ -738,6 +757,9 @@ class WorldView extends EventEmitter {
         },
         // what a spawned object carries that mineflayer does not keep (a falling block's state)
         spawn_entity: (packet) => {
+          if (!bot.viewerSpawnHeadsWatched) rememberSpawnHeads(bot, packet)
+          const head = bot.viewerSpawnHeads?.get(packet.entityId)
+          if (head !== undefined && bot.entities[packet.entityId]) send({ id: packet.entityId, spawnHeadYaw: head })
           if (typeof packet.objectData !== 'number') return
           (bot.viewerObjectData ??= new Map()).set(packet.entityId, packet.objectData)
           // (mineflayer has told of it already: what block it is, now)
@@ -1038,4 +1060,4 @@ class WorldView extends EventEmitter {
   }
 }
 
-module.exports = { shownItem, droppedItem, entityLook, bedFacing, swingPace, serverParticle, rememberTicking, rememberMaps, lookUpProfile, withKnownProfile, knownProfiles, entityNameTag, defaultSkin, WorldView, lightSections }
+module.exports = { shownItem, droppedItem, entityLook, bedFacing, swingPace, serverParticle, rememberTicking, rememberMaps, rememberSpawnHeads, lookUpProfile, withKnownProfile, knownProfiles, entityNameTag, defaultSkin, WorldView, lightSections }

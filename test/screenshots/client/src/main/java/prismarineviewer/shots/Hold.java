@@ -55,6 +55,11 @@ public final class Hold {
         if (!(state instanceof LivingEntityRenderState living)) {
             return;
         }
+        // (a guardian's tail swings from where the client picks at random, Guardian's clientSideTailAnimation: held
+        // still, as the dump has it)
+        if (living instanceof net.minecraft.client.renderer.entity.state.GuardianRenderState guardian) {
+            guardian.tailAnimation = 0;
+        }
         living.ageInTicks = held.has("age") ? number("age") : 1.0F;
         // (a phantom's wings beat by a time of their own, its age offset by its id: held at the age alone, the
         // ids being those of whichever session the server is in, which the viewer's need not be)

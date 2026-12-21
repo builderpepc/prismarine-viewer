@@ -9,8 +9,9 @@ module.exports = {
   // What the server tells a bot once, as it joins, kept for a viewer started later (the world's ticking state, the
   // maps in frames): call right after mineflayer.createBot
   rememberWorld: (bot) => {
-    const { rememberTicking, rememberMaps } = require('./viewer/lib/worldView')
+    const { rememberTicking, rememberMaps, rememberSpawnHeads } = require('./viewer/lib/worldView')
     rememberTicking(bot)
     rememberMaps(bot)
+    rememberSpawnHeads(bot)
   }
 }

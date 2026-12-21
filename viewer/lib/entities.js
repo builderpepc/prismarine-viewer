@@ -707,6 +707,41 @@ function swingWither (mesh, age) {
   }
 }
 
+// A guardian's eye, which looks at the camera (GuardianRenderer.getEntityToLookAt, GuardianModel.setupAnim): high or
+// low as the camera is above or below its own eyes, and across by the root of how far the camera is off to its side
+// of where it faces
+function lookGuardianEye (mesh, record, camera) {
+  const eyes = mesh.gameModel.parts.eye
+  if (!eyes?.length || !record) return
+  const eyeY = mesh.position.y + (gameEntity(mesh.modelKey)?.eye ?? 0)
+  // (Entity.getViewVector, across the ground: the game's yaw is pi less the viewer's)
+  const yaw = Math.PI - (record.yaw ?? 0)
+  const pitch = record.pitch ?? 0
+  const view = [-Math.sin(yaw) * Math.cos(pitch), Math.cos(yaw) * Math.cos(pitch)]
+  const dx = mesh.position.x - camera.x
+  const dz = mesh.position.z - camera.z
+  const length = Math.hypot(dx, dz) || 1
+  // (normalized, then Vec3.yRot a quarter turn)
+  const across = [dz / length, -dx / length]
+  const dot = view[0] * across[0] + view[1] * across[1]
+  for (const group of eyes) {
+    group.position.x = Math.sqrt(Math.abs(dot)) * 2 * Math.sign(dot) / 16
+    group.position.y = (camera.y - eyeY > 0 ? 0 : 1) / 16
+  }
+}
+
+// A creature's body turned towards its yaw (LivingEntity.tickHeadTurn: three tenths of the way each tick), from where
+// it was; held while the world is frozen
+function turnBody (mesh, yaw, ticks) {
+  if (yaw === undefined || !(ticks > 0)) return
+  mesh.bodyTicks = (mesh.bodyTicks ?? 0) + ticks
+  for (; mesh.bodyTicks >= 1; mesh.bodyTicks--) {
+    const diff = Math.atan2(Math.sin(yaw - mesh.bodyYaw), Math.cos(yaw - mesh.bodyYaw))
+    mesh.bodyYaw += diff * 0.3
+  }
+  mesh.rotation.y = mesh.bodyYaw
+}
+
 // WitherBoss.rotlerp: from one angle towards another by at most `max` degrees
 function rotlerp (from, to, max) {
   const diff = ((((to - from) % 360) + 540) % 360) - 180
@@ -1314,6 +1349,7 @@ class Entities {
         }
         if (mesh.gameModel) faceGameModel(mesh, camera)
         if (mesh.entityName === 'fishing_bobber') this.fishLine(mesh, this.known[id])
+        if ((mesh.entityName === 'guardian' || mesh.entityName === 'elder_guardian') && mesh.gameModel) lookGuardianEye(mesh, this.known[id], camera.position)
         // (a player with a bobber out holds the rod cast)
         if (mesh.gameModel?.avatar) {
           const fishing = fishers.has(String(id))
@@ -1346,6 +1382,7 @@ class Entities {
     for (const [id, mesh] of Object.entries(this.entities)) {
       if (mesh.living) this.animateLiving(mesh, this.known[id], ticks)
       if (mesh.entityName === 'wither' && mesh.gameModel) this.turnWitherHeads(mesh, this.known[id], this.ticking?.frozen ? 0 : ticks)
+      if (mesh.bodyYaw !== undefined) turnBody(mesh, this.known[id]?.yaw, this.ticking?.frozen ? 0 : ticks)
       if (mesh.item) animateItem(mesh, ticks, this.stillItems)
     }
     // The sky flashes for two ticks after any bolt flashes (ClientLevel.tick counts skyFlashTime down, then a
@@ -1430,8 +1467,8 @@ class Entities {
   animateLiving (mesh, record = {}, ticks) {
     const { living } = mesh
     const player = record.name === 'player'
-    // (the viewer's yaw is pi less the game's)
-    const look = record.headYaw ?? record.yaw
+    // (the viewer's yaw is pi less the game's; the head's as it came, till it is told of again)
+    const look = record.headYaw ?? record.spawnHeadYaw ?? record.yaw
     living.advance(ticks, { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z, yaw: player && look !== undefined ? Math.PI - (record.yaw ?? look) : undefined })
     let moment = living.moment()
     if (this.stillItems) moment = heldMoment(moment, this.hold ?? {})
@@ -1439,7 +1476,7 @@ class Entities {
     mesh.worldFrozen = !!this.ticking?.frozen
     // The head's yaw less the body's, as the game counts, and its pitch positive down: both the other way
     // round in the viewer's angles
-    let body = record.yaw
+    let body = mesh.bodyYaw ?? record.yaw
     if (player && moment.bodyYaw !== undefined) {
       body = Math.PI - moment.bodyYaw
       mesh.rotation.y = body
@@ -1685,6 +1722,8 @@ class Entities {
       if (entity.blockState !== undefined) record.blockState = entity.blockState
       // (who cast a bobber, by id)
       if (entity.owner !== undefined) record.owner = entity.owner
+      // (the yaw its head had as it came, where its body starts: ClientboundAddEntityPacket.yHeadRot)
+      if (entity.spawnHeadYaw !== undefined) record.spawnHeadYaw = entity.spawnHeadYaw
       if (entity.vehicle !== undefined) record.vehicle = entity.vehicle
       if (entity.frameItem !== undefined) {
         record.frameItem = entity.frameItem
@@ -1741,8 +1780,13 @@ class Entities {
       this.entities[entity.id] = mesh
       this.scene.add(mesh)
       if (entity.pos) mesh.position.set(entity.pos.x, entity.pos.y, entity.pos.z)
-      // (a model that replaces another stands as that one stood)
+      // (a model that replaces another stands as that one stood; a creature's body starts where its head was as it came,
+      // LivingEntity.recreateFromPacket, and turns towards its yaw as the world ticks: turnBodies)
       if (mesh.gameModel && entity.yaw !== undefined && !mesh.gameModel.facesCamera) mesh.rotation.y = entity.yaw
+      if (mesh.gameModel && mesh.living && entity.name !== 'player' && record?.spawnHeadYaw !== undefined && mesh.bodyYaw === undefined) {
+        mesh.bodyYaw = record.spawnHeadYaw
+        mesh.rotation.y = mesh.bodyYaw
+      }
     }
 
     const e = this.entities[entity.id]
@@ -1809,6 +1853,8 @@ class Entities {
       // which the game sets at random for a dropped item and mineflayer gives as pi less the game's)
     } else if (e.living && record?.name === 'player') {
       // (a player's body comes round after the head: animateLiving)
+    } else if (e.bodyYaw !== undefined) {
+      // (a creature's body comes round to its yaw as the world ticks: turnBodies)
     } else if (entity.yaw) {
       const da = (entity.yaw - e.rotation.y) % (Math.PI * 2)
       const dy = 2 * da % (Math.PI * 2) - da

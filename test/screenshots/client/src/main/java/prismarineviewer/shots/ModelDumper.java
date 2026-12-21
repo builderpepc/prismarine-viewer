@@ -342,6 +342,10 @@ public final class ModelDumper {
         }
         EntityRenderer renderer = this.minecraft.getEntityRenderDispatcher().getRenderer(entity);
         EntityRenderState state = renderer.createRenderState(entity, 1.0F);
+        // (a guardian's tail at rest, not where the client picked at random: Hold holds it there too)
+        if (state instanceof net.minecraft.client.renderer.entity.state.GuardianRenderState guardian) {
+            guardian.tailAnimation = 0;
+        }
         List<Layer> rest = this.drawn(renderer, state);
         // What it holds is drawn apart, from the items' own entries (an entry that needs an item in hand to
         // take its pose, such as a skeleton drawing a bow, is dumped without the item).

@@ -310,7 +310,7 @@ const sky: Scene = {
 };
 
 /** A row of mobs, each turned a quarter towards the camera, with views from every side. */
-function mobScene(name: string, mobs: [string, string?][], spacing = 3): Scene {
+export function mobScene(name: string, mobs: [string, string?][], spacing = 3): Scene {
   return {
     name,
     tags: ["entities", "mobs"],
