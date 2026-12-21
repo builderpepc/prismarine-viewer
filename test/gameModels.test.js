@@ -272,6 +272,20 @@ describe('which model an entity\'s metadata calls for', () => {
     expect(gameModelKey('zombie', { mob_flags: 4, baby: true })).toBe('zombie#aggressive#baby')
     expect(gameModelKey('zombie', { baby: true })).toBe('zombie#baby')
   })
+  test("a mooshroom's and a fox's type, a panda's genes and a horse's markings", () => {
+    const file = fixture()
+    for (const key of ['mooshroom', 'mooshroom#brown', 'fox', 'fox#snow', 'panda', 'panda#brown', 'panda#lazy', 'horse', 'horse#3', 'horse#3#2']) file.entities[key] = file.entities.cow
+    gameModels.setGameModels(file)
+    expect(gameModelKey('mooshroom', { type: 1 })).toBe('mooshroom#brown')
+    expect(gameModelKey('mooshroom', { type: 0 })).toBe('mooshroom')
+    expect(gameModelKey('fox', { type: 1 })).toBe('fox#snow')
+    // (Panda.Gene.getVariantFromGenes: brown is recessive, lazy is not)
+    expect(gameModelKey('panda', { main_gene: 4, hidden_gene: 4 })).toBe('panda#brown')
+    expect(gameModelKey('panda', { main_gene: 4, hidden_gene: 0 })).toBe('panda')
+    expect(gameModelKey('panda', { main_gene: 1, hidden_gene: 0 })).toBe('panda#lazy')
+    expect(gameModelKey('horse', { type_variant: 3 + 2 * 256 })).toBe('horse#3#2')
+    expect(gameModelKey('horse', { type_variant: 3 + 4 * 256 })).toBe('horse#3')
+  })
 })
 
 describe('where a hanging entity is, from the block the server names', () => {

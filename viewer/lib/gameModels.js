@@ -288,6 +288,8 @@ function layerMaterial (version, renderType, cull, texture, tint, owned, overlay
   if (tint !== undefined && blended) material.opacity = (tint >>> 24) / 255
   material.visible = false
   const made = typeof texture === 'object' ? texture : undefined
+  // (which picture, for what changes it on the entity: a villager's level badge, entities.js levelBadge)
+  if (!made) material.userData.texture = texture
   withTexture(made ? made.key : texturePath(version, texture), map => {
     material.map = map
     // (unless its entity hides it meanwhile: entities.js showInvisible)

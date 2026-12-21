@@ -6,13 +6,14 @@ import { BLOCK_SCENES } from "./blocks.js";
 import { DIMENSION_SCENES } from "./dimensions.js";
 import { SEEN_SCENES } from "./seen.js";
 import { SWEEP_SCENES } from "./sweep.js";
+import { VARIANT_SCENES } from "./variants.js";
 import { actorsAt, WORLD_SCENES } from "./world.js";
 
 /** The scenes in grid order. Append new ones: a scene's place in the list is its place in the world. */
 // (a scene's place in the world goes by its place in this list: a new one goes at the end, or every scene after it
 // moves, and what their references show of the world around them with it)
 // (the sweep last: scenes added later go after it, so that it keeps its places)
-export const SCENES: Scene[] = [...BLOCK_SCENES, ...WORLD_SCENES, ...DIMENSION_SCENES, ...SEEN_SCENES, ...SWEEP_SCENES];
+export const SCENES: Scene[] = [...BLOCK_SCENES, ...WORLD_SCENES, ...DIMENSION_SCENES, ...SEEN_SCENES, ...SWEEP_SCENES, ...VARIANT_SCENES];
 
 /** A calibration copy is turned by this much: about half a pixel at 640x360. */
 const JITTER = { yaw: 0.08, pitch: 0.05 };

@@ -53,7 +53,9 @@ function gameModelKey (name, meta = {}, equipment) {
     const data = meta.villager_data
     looks.push(`#${VILLAGER_TYPES[data.villagerType ?? data.type]}#${VILLAGER_PROFESSIONS[data.villagerProfession ?? data.profession]}`)
   } else if (name === 'horse' && typeof meta.type_variant === 'number') {
-    // Horse.getTypeVariant: the low byte is the coat
+    // Horse.getTypeVariant: the low byte is the coat, the next the markings over it (HorseMarkingLayer)
+    const markings = (meta.type_variant >> 8) & 255
+    if (markings > 0) looks.push(`#${meta.type_variant & 255}#${markings}`)
     looks.push(`#${meta.type_variant & 255}`)
   } else if (REGISTRY_VARIANTS.has(name) && registryIndex(meta.variant) !== undefined) {
     looks.push(`#${variantNames(name)[registryIndex(meta.variant)]}`)
@@ -61,6 +63,15 @@ function gameModelKey (name, meta = {}, equipment) {
     looks.push(`#${meta.variant}`)
   } else if (name === 'painting' && registryIndex(meta.painting_variant) !== undefined) {
     looks.push(`#${variantNames(name)[registryIndex(meta.painting_variant)]}`)
+  } else if (name === 'mooshroom' && (meta.type === 1 || meta.type === 'brown')) {
+    looks.push('#brown')
+  } else if (name === 'fox' && (meta.type === 1 || meta.type === 'snow')) {
+    looks.push('#snow')
+  } else if (name === 'panda' && typeof meta.main_gene === 'number') {
+    // (Panda.Gene.getVariantFromGenes: a recessive main gene, brown's or weak's, shows only where the hidden one is the same)
+    const gene = meta.main_gene === meta.hidden_gene || !(meta.main_gene === 4 || meta.main_gene === 5) ? meta.main_gene : 0
+    const variant = PANDA_GENES[gene]
+    if (variant && variant !== 'normal') looks.push(`#${variant}`)
   } else if (name === 'rabbit' && typeof meta.type === 'number') {
     looks.push(`#${meta.type}`)
   } else if ((name === 'slime' || name === 'magma_cube') && typeof meta.size === 'number') {
@@ -93,6 +104,8 @@ function gameModelKey (name, meta = {}, equipment) {
 // The looks of a mob whose arms are posed by its anger and its weapon, most particular first
 // (SkeletonModel, AnimationUtils.animateZombieArms, IllagerModel, PiglinModel; the mob flags' bit 4 is
 // Mob.isAggressive)
+const PANDA_GENES = ['normal', 'lazy', 'worried', 'playful', 'brown', 'weak', 'aggressive']
+
 const zombieArmMobs = new Set(['zombie', 'husk', 'drowned', 'zombie_villager', 'zombified_piglin'])
 
 function raisedArms (name, meta, weapon, item) {
@@ -198,6 +211,26 @@ const CROUCHING = 5
 const isCrouching = (meta = {}) => meta.pose === undefined ? isSneaking(meta) : meta.pose === CROUCHING || meta.pose === 'crouching'
 
 // What an entity's metadata and equipment do to a game model beyond choosing it
+// A villager's badge, by its level (VillagerProfessionLayer: stone, iron, gold, emerald, diamond); the file has
+// the first
+const LEVEL_BADGES = ['stone', 'iron', 'gold', 'emerald', 'diamond']
+function levelBadge (mesh, level, version) {
+  const badge = LEVEL_BADGES[Math.min(5, Math.max(1, level)) - 1]
+  mesh.traverse(({ material }) => {
+    const texture = material?.userData.texture
+    if (typeof texture !== 'string' || !/\/profession_level\/[a-z]+\.png$/.test(texture)) return
+    const wanted = texture.replace(/[a-z]+\.png$/, `${badge}.png`)
+    if (wanted === texture) return
+    material.userData.texture = wanted
+    withTexture(texturePath(version, wanted), (map) => {
+      // (unless it has been changed again meanwhile)
+      if (material.userData.texture !== wanted) return
+      material.map = map
+      material.needsUpdate = true
+    })
+  })
+}
+
 function applyLook (mesh, entity) {
   const meta = entity.meta ?? {}
   dress(mesh, entity)
@@ -208,6 +241,7 @@ function applyLook (mesh, entity) {
   saddle(mesh, entity.name, !!entity.equipment?.[7], entity.version)
   // (and what it wears on its body: EquipmentSlot.BODY)
   wearOnBody(mesh, entity.name, entity.equipment?.[6] ?? null, entity.version)
+  if ((entity.name === 'villager' || entity.name === 'zombie_villager') && typeof meta.villager_data?.level === 'number') levelBadge(mesh, meta.villager_data.level, entity.version)
   if (entity.name === 'tropical_fish' && typeof meta.type_variant === 'number') {
     // the body takes the variant's base colour, the pattern its pattern's (TropicalFishRenderer, TropicalFishPatternLayer)
     const colours = [(meta.type_variant >> 16) & 255, (meta.type_variant >>> 24) & 255].map(dye => hexRgb(DYE_COLOURS[dye] ?? DYE_COLOURS[0]))

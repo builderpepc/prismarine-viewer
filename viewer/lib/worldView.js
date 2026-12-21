@@ -67,6 +67,8 @@ const LOOK_KEYS = new Set(['flags', 'collar_color', 'anger_end_time', 'shared_fl
   'line_width', 'background_color', 'text_opacity', 'style_flags',
   // (primed TNT's fuse and block; what an enderman carries; what a minecart has in it, and how high; a furnace
   // minecart's fire)
+  // (a panda's genes, which pick its picture)
+  'main_gene', 'hidden_gene',
   'fuse', 'carry_state', 'custom_display_block', 'display_offset', 'fuel', 'creepy',
   // (arrows and bee stingers stuck in a player; where an end crystal's beam aims, and whether it has its base)
   'arrow_count', 'stinger_count', 'beam_target', 'show_bottom',

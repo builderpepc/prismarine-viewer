@@ -64,6 +64,10 @@ export function modelSpecs(): ModelSpec[] {
   }
   for (let variant = 0; variant < 7; variant++) {
     add(`horse#${variant}`, "horse", `{Variant:${variant}}`);
+    // (and with each of its markings, HorseMarkingLayer: the variant's second byte)
+    for (let markings = 1; markings < 5; markings++) {
+      add(`horse#${variant}#${markings}`, "horse", `{Variant:${variant + markings * 256}}`);
+    }
   }
   for (let variant = 0; variant < 4; variant++) {
     add(`llama#${variant}`, "llama", `{Variant:${variant}}`);
@@ -78,6 +82,10 @@ export function modelSpecs(): ModelSpec[] {
   }
   add("fox#snow", "fox", '{Type:"snow"}');
   add("mooshroom#brown", "mooshroom", '{Type:"brown"}');
+  // (a panda's picture is its gene's, Panda.getVariant: the main one, unless that is recessive and the hidden one differs)
+  for (const gene of ["lazy", "worried", "playful", "brown", "weak", "aggressive"]) {
+    add(`panda#${gene}`, "panda", `{MainGene:"${gene}",HiddenGene:"${gene}"}`);
+  }
   for (const size of [0, 1, 3]) {
     add(`slime#${size}`, "slime", `{Size:${size}}`);
     add(`magma_cube#${size}`, "magma_cube", `{Size:${size}}`);
