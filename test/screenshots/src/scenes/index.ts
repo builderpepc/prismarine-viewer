@@ -5,7 +5,7 @@ import { DIMENSION_GROUND_Y, LARGE_SIZE, SceneBuilder, sceneOrigin, type Scene }
 import { BLOCK_SCENES } from "./blocks.js";
 import { DIMENSION_SCENES } from "./dimensions.js";
 import { SEEN_SCENES } from "./seen.js";
-import { SWEEP_SCENES } from "./sweep.js";
+import { HELD_ITEM_SCENES, SWEEP_SCENES } from "./sweep.js";
 import { VARIANT_SCENES } from "./variants.js";
 import { actorsAt, WORLD_SCENES } from "./world.js";
 
@@ -14,7 +14,7 @@ import { actorsAt, WORLD_SCENES } from "./world.js";
 // moves, and what their references show of the world around them with it)
 // (each list here is closed: a scene added to one moves every scene in the lists after it, and what their
 // references show of the world around them with it. New scenes go in a list of their own, at the end)
-export const SCENES: Scene[] = [...BLOCK_SCENES, ...WORLD_SCENES, ...DIMENSION_SCENES, ...SEEN_SCENES, ...SWEEP_SCENES, ...VARIANT_SCENES];
+export const SCENES: Scene[] = [...BLOCK_SCENES, ...WORLD_SCENES, ...DIMENSION_SCENES, ...SEEN_SCENES, ...SWEEP_SCENES, ...VARIANT_SCENES, ...HELD_ITEM_SCENES];
 
 /** A calibration copy is turned by this much: about half a pixel at 640x360. */
 const JITTER = { yaw: 0.08, pitch: 0.05 };

@@ -168,7 +168,8 @@ async function stopServer(child: ChildProcess, rcon: RconClient | null): Promise
 
 /** Start a server of a world kind under a name (an older one of the same name is replaced) and connect to its RCON. */
 export async function openSession(name: string, kind: WorldKind): Promise<Session> {
-  await awaitFreeMemory(2, "a test server");
+  // (the scene world holds thousands of entities: two gigabytes are no longer enough for it)
+  await awaitFreeMemory(4, "a test server");
   const jar = await serverJar();
   const dir = join(SERVERS, "run", name);
   rmSync(dir, { recursive: true, force: true });
@@ -189,7 +190,7 @@ export async function openSession(name: string, kind: WorldKind): Promise<Sessio
   // (the EULA: https://aka.ms/MinecraftEULA, which whoever runs these tests accepts by running them)
   writeFileSync(join(dir, "eula.txt"), "eula=true\n");
   const log = createWriteStream(join(dir, "console.log"));
-  const child = spawn(join(javaHome(), "bin", "java"), [`-Xmx${process.env.SHOTS_SERVER_HEAP ?? "2G"}`, `-DbundlerRepoDir=${dirname(jar)}`, "-jar", jar, "--nogui"], { cwd: dir, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(join(javaHome(), "bin", "java"), [`-Xmx${process.env.SHOTS_SERVER_HEAP ?? "4G"}`, `-DbundlerRepoDir=${dirname(jar)}`, "-jar", jar, "--nogui"], { cwd: dir, stdio: ["ignore", "pipe", "pipe"] });
   child.stdout.pipe(log);
   child.stderr.pipe(log);
   let rcon: RconClient | null = null;

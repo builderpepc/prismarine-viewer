@@ -555,3 +555,24 @@ export const SWEEP_SCENES: Scene[] = [
   ...FRAMED.map((items, index) => framedScene(`sweep-items-${index + 1}`, items)),
   ...FRAMED.map((items, index) => droppedScene(`sweep-dropped-${index + 1}`, items)),
 ];
+
+/**
+ * The same items held, each in the right hand of an armour stand facing the camera (the third person's display). The
+ * stands are seen: an invisible one is a see-through ghost to the camera, a spectator, which is not what is tested here.
+ */
+function heldScene(name: string, items: string[]): Scene {
+  return {
+    name,
+    tags: ["sweep", "entities", "objects"],
+    build(builder) {
+      builder.fill([-9, -1, -8], [8, -1, 6], "smooth_stone");
+      items.forEach((item, index) => {
+        builder.summonRaw("armor_stand", [-6.75 + (index % 10) * 1.5, 0, 4.5 - Math.floor(index / 10) * 1.5], `{ShowArms:1b,NoBasePlate:1b,Rotation:[180f,0f],equipment:{mainhand:{id:"minecraft:${item}",count:1}}}`);
+      });
+      builder.view("front", [0, 4.6, -4.5], [0, 0.6, 2]);
+    },
+  };
+}
+
+// (in a list of their own: index.ts keeps each list closed)
+export const HELD_ITEM_SCENES: Scene[] = FRAMED.map((items, index) => heldScene(`sweep-held-items-${index + 1}`, items));
