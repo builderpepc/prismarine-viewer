@@ -203,6 +203,21 @@ function cluster (pivot, made, count, seed) {
 }
 
 // `glint`: whether it glints (a sprite's glint is drawn where the file says where its picture is in the atlas)
+// Whether a picture has pixels neither clear nor whole (SpriteContents.computeTransparency's translucent)
+function partlySeeThrough (pixels) {
+  if (pixels.seeThrough !== undefined) return pixels.seeThrough
+  const data = pixels.data
+  let found = false
+  for (let at = 3; at < data.length; at += 4) {
+    if (data[at] > 0 && data[at] < 255) {
+      found = true
+      break
+    }
+  }
+  pixels.seeThrough = found
+  return found
+}
+
 function getItemMesh (itemName, version, fallback, display = 'ground', { dye, count, seed, glint = false, patterned } = {}) {
   const group = new THREE.Object3D()
   const pivot = new THREE.Object3D()
@@ -261,7 +276,9 @@ function getItemMesh (itemName, version, fallback, display = 'ground', { dye, co
         if (disposed) return
         map.magFilter = THREE.NearestFilter
         map.minFilter = THREE.NearestFilter
-        const mesh = new THREE.Mesh(spriteGeometry(pixels, 1, FLAT_DEPTH), new THREE.MeshLambertMaterial({ map, transparent: true, alphaTest: 0.1 }))
+        // (blended only where the picture is partly see-through, else cut out and drawn with what is solid:
+        // SpriteContents.computeTransparency, RenderTypes.itemCutout or itemTranslucent)
+        const mesh = new THREE.Mesh(spriteGeometry(pixels, 1, FLAT_DEPTH), new THREE.MeshLambertMaterial({ map, transparent: partlySeeThrough(pixels), alphaTest: 0.1 }))
         const colour = tint === undefined ? 0xffffff : dye ?? tint
         mesh.material.userData.tint = [(colour >> 16 & 255) / 255, (colour >> 8 & 255) / 255, (colour & 255) / 255]
         mesh.material.color.setRGB(...mesh.material.userData.tint)

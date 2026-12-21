@@ -436,6 +436,26 @@ function sortWind (mesh, camera) {
   return true
 }
 
+// The blended quads of an entity's models (a honey block's or a stained glass block's, as an item) drawn the farthest
+// from the camera first, as the game sorts what it draws blended (RenderSetup.sortOnUpload): the inner box of a honey
+// block shows through its outer one. Each is a mesh of its own (buildLayers), ordered by where its middle is;
+// `camera` is where the camera is in the world. (Looked for each time: what an entity holds or wears comes and goes.)
+const sortPoint = new THREE.Vector3()
+function sortQuads (mesh, camera) {
+  const quads = []
+  mesh.traverse((part) => { if (part.isMesh && part.userData.sortedQuad && part.material?.transparent) quads.push(part) })
+  if (quads.length < 2) return
+  const away = quads.map((part) => {
+    part.updateWorldMatrix(true, false)
+    part.userData.ownOrder ??= part.renderOrder
+    // (a glint a hair nearer than the quad it lies on, so that it comes after it)
+    return sortPoint.fromArray(part.userData.sortedQuad).applyMatrix4(part.matrixWorld).distanceToSquared(camera) - (part.material.userData.glint ? 1e-6 : 0)
+  })
+  // (within their own order: a glint still after what it lies on)
+  const ranked = Array.from(away.keys()).sort((a, b) => away[b] - away[a])
+  ranked.forEach((at, rank) => { quads[at].renderOrder = quads[at].userData.ownOrder + rank / (ranked.length * 16) })
+}
+
 // A player head's layers in a skin (a path or an address; none: as they are)
 function wearingSkin (layers, skin) {
   if (!skin) return layers
@@ -584,12 +604,20 @@ function buildLayers (layers, version, model, owned, ownedGeometries, poses) {
         if (!material.userData.glint) material.vertexColors = true
         material.userData.layer = index
         material.userData.shownInvisible = !!layer.iv
-        const geometry = quadsGeometry(quads)
-        ownedGeometries.push(geometry)
-        const mesh = new THREE.Mesh(geometry, material)
-        // (which picture, for what recolours one: a thrown potion's colour, potionTint)
-        mesh.userData.texture = texture
-        parent.add(mesh)
+        // (blended quads, each on its own, so that they are drawn the farthest first whatever their picture, sorted
+        // again as the camera moves: sortQuads)
+        const pieces = material.transparent && quads.length > 48 ? Array.from({ length: quads.length / 48 }, (_, at) => quads.slice(at * 48, at * 48 + 48)) : [quads]
+        for (const piece of pieces) {
+          const geometry = quadsGeometry(piece)
+          ownedGeometries.push(geometry)
+          const mesh = new THREE.Mesh(geometry, material)
+          // (which picture, for what recolours one: a thrown potion's colour, potionTint)
+          mesh.userData.texture = texture
+          if (pieces.length > 1 || material.transparent) {
+            mesh.userData.sortedQuad = [0, 1, 2].map((axis) => (piece[axis] + piece[12 + axis] + piece[24 + axis] + piece[36 + axis]) / 4)
+          }
+          parent.add(mesh)
+        }
       }
     }
   })
@@ -1071,6 +1099,7 @@ function gameBlockMesh (name, properties, version, blockData) {
 module.exports = {
   gameData,
   sortWind,
+  sortQuads,
   gameEntity,
   gamePartCubes,
   slideSwirls,

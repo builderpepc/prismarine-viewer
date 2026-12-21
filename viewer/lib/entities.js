@@ -11,7 +11,7 @@ const { javaRandom } = require('./blockRandom')
 const { FishingLine, handPosition } = require('./fishing')
 const { animateParts } = require('./keyframes')
 const { loadTexture } = globalThis.isElectron ? require('./utils.electron.js') : require('./utils')
-const { gameData, sortWind, buildLayers, gameEntity, gamePartCubes, slideSwirls, hasGameModel, gameModelFar, gameModelBox, variantNames, gameEntityMesh, poseGameModel, showSkinParts, hangCape, flapCape, rotateGameModelPart, faceGameModel, REST_AGE, withTexture, texturePath, saddle, wearOnBody } = require('./gameModels')
+const { gameData, sortWind, sortQuads, buildLayers, gameEntity, gamePartCubes, slideSwirls, hasGameModel, gameModelFar, gameModelBox, variantNames, gameEntityMesh, poseGameModel, showSkinParts, hangCape, flapCape, rotateGameModelPart, faceGameModel, REST_AGE, withTexture, texturePath, saddle, wearOnBody } = require('./gameModels')
 const { flameMesh, faceFlames } = require('./entity/flame')
 const { leashMesh, placeLeash, turnedOffset } = require('./entity/leash')
 const { wearArmour, holdItems, thrustSpear, kineticOf, swingOf, undress, itemName, glints, lookOf, heldItemKey } = require('./wearing')
@@ -1335,7 +1335,9 @@ function showInvisible (mesh, invisible, spectator = false) {
     object.renderOrder = faint ? -1 : object.userData.ownOrder
     material.transparent = faint || data.seen.transparent
     material.opacity = faint ? SEEN_THROUGH : data.seen.opacity
-    material.depthWrite = faint ? false : data.seen.depthWrite
+    // (writing depth, as RenderPipelines.ENTITY_TRANSLUCENT_CULL does: a translucent thing it holds is hidden where
+    // it is behind it, what is cut out or solid is drawn before it)
+    material.depthWrite = faint ? true : data.seen.depthWrite
     // (RenderTypes.entityTranslucentCullItemTarget: its back faces culled)
     material.side = faint ? THREE.FrontSide : data.seen.side
     material.needsUpdate = true
@@ -1477,6 +1479,7 @@ class Entities {
         if (mesh.entityName === 'fishing_bobber') this.fishLine(mesh, this.known[id])
         if ((mesh.entityName === 'guardian' || mesh.entityName === 'elder_guardian') && mesh.gameModel) lookGuardianEye(mesh, this.known[id], camera.position)
         if (mesh.gameModel && mesh.windSorted !== false) mesh.windSorted = sortWind(mesh, camera.position)
+        sortQuads(mesh, camera.position)
         // (a player with a bobber out holds the rod cast)
         if (mesh.gameModel?.avatar) {
           const fishing = fishers.has(String(id))
