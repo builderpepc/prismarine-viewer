@@ -1061,8 +1061,10 @@ function showInvisible (mesh, invisible, spectator = false) {
     data.hidden = affected && !faint
     // (one whose texture has yet to come is shown when it comes: gameModels.js layerMaterial)
     material.visible = !data.hidden && !!material.map
-    // (the see-through body before what is still drawn over it, such as eyes, as the game submits them)
-    object.renderOrder = faint ? -1 : 0
+    // (the see-through body before what is still drawn over it, such as eyes, as the game submits them; else in its
+    // own order, such as a swirl's after the rest)
+    object.userData.ownOrder ??= object.renderOrder
+    object.renderOrder = faint ? -1 : object.userData.ownOrder
     material.transparent = faint || data.seen.transparent
     material.opacity = faint ? SEEN_THROUGH : data.seen.opacity
     material.depthWrite = faint ? false : data.seen.depthWrite

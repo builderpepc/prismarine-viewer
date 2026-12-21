@@ -392,7 +392,9 @@ Minecraft 26.1.2 (the class, shader or data file is named in the code):
   block. (The beam a new gateway sends up in its first ten seconds, and after it sends something through, is not
   drawn.)
 - **Energy swirls** over charged creepers and withers at half their health or less (`EnergySwirlLayer`), sliding
-  with their age, unlit and added to what is behind; a wither's side heads turned as the client turns them (towards
+  with their age, unlit and added to what is behind, and a breeze's wind (`BreezeWindLayer`), sliding, blended over
+  what is behind in the breeze's light (its idle animation, its rods and wind turning, is not played, so a breeze is
+  not yet in the screenshot tests); a wither's side heads turned as the client turns them (towards
   their targets, else the body, from where they first were), its ribcage and tail swinging with its age.
 - **End crystals** bob and spin by their own clock (`EndCrystalModel`), without their base where they have none,
   and draw their beam to the block they aim at (`EnderDragonRenderer.submitCrystalBeams`).

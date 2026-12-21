@@ -313,4 +313,8 @@ describe("a swirl's slide (EnergySwirlLayer)", () => {
     expect(across).toBeCloseTo(Math.cos(1) * 3 % 1, 6)
     expect(down).toBeCloseTo(0.5, 6)
   })
+
+  test("a breeze's wind across by two hundredths a tick, not down", () => {
+    expect(gameModels.swirlOffset('breeze', 75).map((n) => Math.round(n * 1e6) / 1e6)).toEqual([0.5, 0])
+  })
 })

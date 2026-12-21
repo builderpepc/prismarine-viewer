@@ -34,7 +34,7 @@ const WALK_CYCLE = 2 * Math.PI / 0.6662
 // The render types whose pipelines light the back of a face by its normal turned round (RenderPipelines:
 // PER_FACE_LIGHTING)
 const PER_FACE_LIGHTING = /^(armor_cutout_no_cull|armor_decal_cutout_no_cull|armor_translucent|entity_cutout|entity_cutout_z_offset|entity_cutout_dissolve|entity_translucent|entity_translucent_emissive)$/
-const SKIPPED_RENDER_TYPES = /^(water_mask|breeze_wind|beacon_beam|end_portal|end_gateway)/
+const SKIPPED_RENDER_TYPES = /^(water_mask|beacon_beam|end_portal|end_gateway)/
 
 // What this reads of the file (ModelDumper's FORMAT): an older file still gives the models themselves, but
 // not what entities wear and hold
@@ -255,6 +255,7 @@ function animateGlint (millis) {
 function layerMaterial (version, renderType, cull, texture, tint, owned, overlay = false) {
   if (GLINTS[renderType]) return glintMaterial(version, renderType, owned)
   if (renderType === 'energy_swirl') return swirlMaterial(version, texture, owned)
+  if (renderType === 'breeze_wind') return swirlMaterial(version, texture, owned, 'breeze')
   const bright = /^eyes|emissive/.test(renderType)
   const blended = /translucent|^eyes|banner_pattern/.test(renderType)
   const options = {
@@ -262,7 +263,10 @@ function layerMaterial (version, renderType, cull, texture, tint, owned, overlay
     alphaTest: /solid/.test(renderType) ? 0 : 0.1,
     side: cull ? THREE.FrontSide : THREE.DoubleSide
   }
-  const material = bright ? new THREE.MeshBasicMaterial(options) : new THREE.MeshLambertMaterial(options)
+  // (entity_translucent_emissive takes no light from where it is, but is shaded by the two lights as the entity is:
+  // RenderPipelines.ENTITY_TRANSLUCENT_EMISSIVE, PER_FACE_LIGHTING)
+  const shaded = !bright || renderType === 'entity_translucent_emissive'
+  const material = shaded ? new THREE.MeshLambertMaterial(options) : new THREE.MeshBasicMaterial(options)
   if (PER_FACE_LIGHTING.test(renderType)) material.defines = { MC_PER_FACE: '' }
   if (/^eyes/.test(renderType)) {
     // (RenderPipelines.EYES: blended by the picture's alpha as anything translucent is, not added)
@@ -294,21 +298,22 @@ function layerMaterial (version, renderType, cull, texture, tint, owned, overlay
 }
 
 // The swirl of a charged creeper or a wither at half its health (EnergySwirlLayer, RenderPipelines.ENERGY_SWIRL):
-// its picture slid by the entity's age (swirlOffset), times a mid grey, unlit, added to what is behind it. A picture
-// of its own, its offset being its own.
-function swirlMaterial (version, texture, owned) {
+// its picture slid by the entity's age (swirlOffset), times a mid grey, unlit, added to what is behind it. A breeze's
+// wind (BreezeWindLayer, RenderPipelines.BREEZE_WIND) slides too, blended by its picture's alpha in the light where
+// the breeze is, without the lights' shading. A picture of its own, its offset being its own.
+function swirlMaterial (version, texture, owned, kind) {
+  const wind = kind === 'breeze'
   const material = new THREE.MeshBasicMaterial({
-    color: 0x808080,
+    color: wind ? 0xffffff : 0x808080,
     alphaTest: 0.1,
     side: THREE.DoubleSide,
     transparent: true,
-    blending: THREE.CustomBlending,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneFactor,
+    ...(wind ? {} : { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }),
     visible: false
   })
-  material.userData.bright = true
-  material.userData.swirl = /wither/.test(String(texture)) ? 'wither' : 'creeper'
+  material.userData.bright = !wind
+  material.userData.tint = [1, 1, 1]
+  material.userData.swirl = kind ?? (/wither/.test(String(texture)) ? 'wither' : 'creeper')
   withTexture(texturePath(version, texture), map => {
     const slid = map.clone()
     slid.needsUpdate = true
@@ -325,6 +330,8 @@ function swirlMaterial (version, texture, owned) {
 // How far a swirl's picture has slid at an age (EnergySwirlLayer: across by CreeperPowerLayer's or
 // WitherArmorLayer's xOffset, down by a hundredth a tick), each within one picture
 function swirlOffset (kind, age) {
+  // (BreezeWindLayer: across only, by two hundredths a tick)
+  if (kind === 'breeze') return [(age * 0.02) % 1, 0]
   const across = kind === 'wither' ? Math.cos(age * 0.02) * 3 : age * 0.01
   return [across % 1, (age * 0.01) % 1]
 }
@@ -474,6 +481,8 @@ function buildLayers (layers, version, model, owned, ownedGeometries, poses) {
       const posed = posedGroup(pose)
       if (model.posed) model.posed.push(posed)
       posed.add(buildPart(layer.root, material, model))
+      // (a swirl or a wind is drawn after the rest of its entity, SubmitNodeCollector.order(1): over it, not hiding it)
+      if (material.userData.swirl) posed.traverse((part) => { if (part.isMesh) part.renderOrder = 1 })
       if (layer.atlasRect) inAtlas(posed, layer.atlasRect, ownedGeometries)
       root.add(posed)
     } else {
