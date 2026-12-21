@@ -203,6 +203,19 @@ describe('the way a face looks', () => {
     expect(facing(element, 'north', null, null, null, null).map(Math.round)).toEqual([0, 0, 1])
     expect(facing(element, 'east', null, null, null, null).map(Math.round)).toEqual([1, 0, 0])
   })
+  test('is the nearest way for a face turned by its element, north or south before west or east', () => {
+    // (a mangrove propagule's leaves, turned 45 degrees about y: Direction's order breaks the tie)
+    const { buildRotationMatrix } = require('../viewer/lib/models')
+    const turn = buildRotationMatrix('y', 45)
+    const origin = [8, 0, 8]
+    const shift = origin.map((value, row) => value - (turn[row][0] * origin[0] + turn[row][1] * origin[1] + turn[row][2] * origin[2]))
+    const element = { from: [8, 9, 4.5], to: [8, 15, 11.5] }
+    expect(facing(element, 'east', turn, shift, null, null).map(Math.abs)).toEqual([0, 0, 1])
+    expect(facing(element, 'west', turn, shift, null, null).map(Math.abs)).toEqual([0, 0, 1])
+    // (a face turned less than half way keeps its own way)
+    const less = buildRotationMatrix('y', 22.5)
+    expect(facing(element, 'east', less, [0, 0, 0], null, null)).toEqual([1, 0, 0])
+  })
 })
 
 describe("a uv-locked side's place on its texture", () => {

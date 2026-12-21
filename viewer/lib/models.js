@@ -611,7 +611,8 @@ function lightingCorners (element, corners, localMatrix, localShift, globalMatri
 }
 
 // The way a face of an element looks, from its corners in the order its quad is drawn (FaceBakery.calculateFacing):
-// the named way, turned as the block is, but for an element turned inside out, whose faces look the other way
+// the named way, turned as the block is, but for an element turned inside out, whose faces look the other way, and
+// for one turned by its own rotation, whose faces look the way nearest where they now face
 function facing (element, face, localMatrix, localShift, globalMatrix, globalShift) {
   const named = matmul3(globalMatrix, elemFaces[face].dir)
   const corners = elemFaces[face].corners.map((pos) => {
@@ -634,8 +635,22 @@ function facing (element, face, localMatrix, localShift, globalMatrix, globalShi
   const length = Math.hypot(...normal)
   if (length < 1e-9) return named
   const looks = normal.map((value) => value * sense / length)
-  return looks[0] * named[0] + looks[1] * named[1] + looks[2] * named[2] < 0 ? named.map((value) => -value) : named
+  // (FaceBakery.findClosestDirection: the nearest of the six, the first in Direction's order where two are as near,
+  // as a face turned by 45 degrees is)
+  let best = null
+  let nearest = 0
+  for (const way of DIRECTION_ORDER) {
+    const product = looks[0] * way[0] + looks[1] * way[1] + looks[2] * way[2]
+    if (product > nearest + 1e-5) {
+      nearest = product
+      best = way
+    }
+  }
+  return best ? [...best] : named
 }
+
+// Direction.values(): down, up, north, south, west, east
+const DIRECTION_ORDER = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]]
 
 function prepareElement (faces, world, block, element, globalMatrix, globalShift, uvlock) {
   let localMatrix = null
@@ -1165,4 +1180,4 @@ function getModelVariants (block, blockStates) {
   return { slots: [], multipart: false }
 }
 
-module.exports = { facing, lockedUv, getSectionGeometry, particleOf, blockModelFaces, cardinalShade, CARDINAL, rescaleRotation, insetUv, fluidFlow, ownFluidHeight, elemFaces, wholeSixteenths, lightingCorners }
+module.exports = { facing, lockedUv, buildRotationMatrix, getSectionGeometry, particleOf, blockModelFaces, cardinalShade, CARDINAL, rescaleRotation, insetUv, fluidFlow, ownFluidHeight, elemFaces, wholeSixteenths, lightingCorners }
