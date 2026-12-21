@@ -24,7 +24,7 @@ export async function joinActors(actors: Actor[], port: number): Promise<Joined>
   const bots = await Promise.all(actors.map(async (actor) => ({ actor, bot: await connectBot({ host: "127.0.0.1", port, username: actor.name }) })));
   return {
     async act(scene, command): Promise<void> {
-      const busy = bots.filter(({ actor }) => actor.scene === scene && (actor.sneak === true || actor.use !== undefined));
+      const busy = bots.filter(({ actor }) => actor.scene === scene && (actor.sneak === true || actor.use !== undefined || actor.dig !== undefined));
       if (busy.length === 0) {
         return;
       }
@@ -33,8 +33,21 @@ export async function joinActors(actors: Actor[], port: number): Promise<Joined>
         // (out of their hand and back: whatever they were at before is over, and no arrow is loosed)
         await command(`item replace entity ${actor.name} weapon.${actor.use === "off" ? "offhand" : "mainhand"} with minecraft:air`);
       }
+      // (bobbers cast before, for another camera: a rod used with its bobber out reels it in, and the world being
+      // frozen they are still there; none is no error)
+      try {
+        await command("kill @e[type=minecraft:fishing_bobber]");
+      } catch {
+        // (nothing was out)
+      }
       await sleep(400);
       for (const { actor, bot } of busy) {
+        // (only the start: the server counts the ticks since, ServerPlayerGameMode.incrementDestroyProgress, and sends
+        // the cracks to whoever is near; the bot itself, which would finish by the clock, is not asked to)
+        if (actor.dig !== undefined) {
+          const [x, y, z] = actor.dig;
+          bot._client.write("block_dig", { status: 0, location: { x, y, z }, face: 1, sequence: 0 });
+        }
         bot.setControlState("sneak", actor.sneak === true);
         if (actor.use !== undefined) {
           for (const give of actor.commands ?? []) {

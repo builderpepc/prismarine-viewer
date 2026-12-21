@@ -293,6 +293,88 @@
         "item replace entity Umber armor.head with minecraft:iron_helmet",
         "item replace entity Umber weapon.mainhand with minecraft:diamond_sword"
       ]
+    },
+    {
+      "name": "Angler",
+      "scene": "fishing",
+      "x": 2173.5,
+      "y": -60,
+      "z": 2560.5,
+      "yaw": 0,
+      "pitch": 20,
+      "commands": [
+        "item replace entity Angler weapon.mainhand with minecraft:fishing_rod"
+      ],
+      "use": "main"
+    },
+    {
+      "name": "Lefty",
+      "scene": "fishing",
+      "x": 2176.5,
+      "y": -60,
+      "z": 2560.5,
+      "yaw": 20,
+      "pitch": 10,
+      "commands": [
+        "item replace entity Lefty weapon.offhand with minecraft:fishing_rod"
+      ],
+      "use": "off"
+    },
+    {
+      "name": "Crouch",
+      "scene": "fishing",
+      "x": 2179.5,
+      "y": -60,
+      "z": 2560.5,
+      "yaw": -15,
+      "pitch": 30,
+      "commands": [
+        "item replace entity Crouch weapon.mainhand with minecraft:fishing_rod"
+      ],
+      "sneak": true,
+      "use": "main"
+    },
+    {
+      "name": "Delver",
+      "scene": "breaking",
+      "x": 2364.5,
+      "y": -60,
+      "z": 2559.5,
+      "yaw": 0,
+      "pitch": 40,
+      "dig": [
+        2364,
+        -60,
+        2561
+      ]
+    },
+    {
+      "name": "Mason",
+      "scene": "breaking",
+      "x": 2368.5,
+      "y": -60,
+      "z": 2559.5,
+      "yaw": 0,
+      "pitch": 40,
+      "dig": [
+        2368,
+        -60,
+        2561
+      ]
+    },
+    {
+      "name": "Feller",
+      "scene": "breaking",
+      "x": 2372.5,
+      "y": -60,
+      "z": 2559.5,
+      "yaw": 0,
+      "pitch": 40,
+      "dig": [
+        2372,
+        -60,
+        2561
+      ]
     }
   ],
   "views": [
@@ -1147,17 +1229,25 @@
     {"id":"portals/gateway","scene":"portals","x":1605.5,"y":-56.4,"z":2561.2,"yaw":41.01,"pitch":1.88,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":0,"tags":["blocks","late"]},
     {"id":"portals/night","scene":"portals","x":1600,"y":-56.5,"z":2555,"yaw":0,"pitch":20.56,"fov":75,"width":640,"height":360,"time":18000,"weather":"clear","smooth":true,"entities":0,"tags":["blocks","late"]},
     {"id":"portals/front-large","scene":"portals","x":1600,"y":-56.5,"z":2555,"yaw":0,"pitch":20.56,"fov":75,"width":1280,"height":720,"time":6000,"weather":"clear","smooth":true,"entities":0,"tags":["blocks","late","large"]},
-    {"id":"maps/front","scene":"maps","x":1792,"y":-58.4,"z":2556,"yaw":0,"pitch":1.64,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":6,"tags":["entities","late"]},
-    {"id":"maps/palette","scene":"maps","x":1787,"y":-58.5,"z":2560.6,"yaw":0,"pitch":0,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":6,"tags":["entities","late"]},
-    {"id":"maps/turned","scene":"maps","x":1790,"y":-58.5,"z":2560.3,"yaw":0,"pitch":0,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":6,"tags":["entities","late"]},
-    {"id":"maps/night","scene":"maps","x":1792,"y":-58.4,"z":2556,"yaw":0,"pitch":1.64,"fov":75,"width":640,"height":360,"time":18000,"weather":"clear","smooth":true,"entities":6,"tags":["entities","late"]},
-    {"id":"maps/front-large","scene":"maps","x":1792,"y":-58.4,"z":2556,"yaw":0,"pitch":1.64,"fov":75,"width":1280,"height":720,"time":6000,"weather":"clear","smooth":true,"entities":6,"tags":["entities","late","large"]},
+    {"id":"maps/front","scene":"maps","x":1792,"y":-58.4,"z":2556,"yaw":0,"pitch":1.64,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":8,"tags":["entities","late"]},
+    {"id":"maps/palette","scene":"maps","x":1787,"y":-58.5,"z":2560.6,"yaw":0,"pitch":0,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":8,"tags":["entities","late"]},
+    {"id":"maps/turned","scene":"maps","x":1790,"y":-58.5,"z":2560.3,"yaw":0,"pitch":0,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":8,"tags":["entities","late"]},
+    {"id":"maps/night","scene":"maps","x":1792,"y":-58.4,"z":2556,"yaw":0,"pitch":1.64,"fov":75,"width":640,"height":360,"time":18000,"weather":"clear","smooth":true,"entities":8,"tags":["entities","late"]},
+    {"id":"maps/front-large","scene":"maps","x":1792,"y":-58.4,"z":2556,"yaw":0,"pitch":1.64,"fov":75,"width":1280,"height":720,"time":6000,"weather":"clear","smooth":true,"entities":8,"tags":["entities","late","large"]},
     {"id":"shadows/front","scene":"shadows","x":1984,"y":-57,"z":2555,"yaw":0,"pitch":17.35,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":8,"tags":["entities","late"],"shadows":true},
     {"id":"shadows/near","scene":"shadows","x":1981,"y":-58.4,"z":2559,"yaw":0,"pitch":28.07,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":8,"tags":["entities","late"],"shadows":true},
     {"id":"shadows/roof","scene":"shadows","x":1979,"y":-58.5,"z":2561.5,"yaw":0,"pitch":20.56,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":8,"tags":["entities","late"],"shadows":true},
     {"id":"shadows/dusk","scene":"shadows","x":1984,"y":-57,"z":2555,"yaw":0,"pitch":17.35,"fov":75,"width":640,"height":360,"time":12800,"weather":"clear","smooth":true,"entities":8,"tags":["entities","late"],"shadows":true},
     {"id":"shadows/off","scene":"shadows","x":1984,"y":-57,"z":2555,"yaw":0,"pitch":17.35,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":8,"tags":["entities","late"]},
     {"id":"shadows/front-large","scene":"shadows","x":1984,"y":-57,"z":2555,"yaw":0,"pitch":17.35,"fov":75,"width":1280,"height":720,"time":6000,"weather":"clear","smooth":true,"entities":8,"tags":["entities","late","large"],"shadows":true},
+    {"id":"fishing/side","scene":"fishing","x":2169.5,"y":-58,"z":2558.5,"yaw":-68.2,"pitch":5.66,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":3,"tags":["entities","late"]},
+    {"id":"fishing/front","scene":"fishing","x":2176.5,"y":-57.8,"z":2566.5,"yaw":-180,"pitch":11.31,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":3,"tags":["entities","late"]},
+    {"id":"fishing/behind","scene":"fishing","x":2177,"y":-57.4,"z":2556,"yaw":4.76,"pitch":14.88,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":3,"tags":["entities","late"]},
+    {"id":"fishing/side-large","scene":"fishing","x":2169.5,"y":-58,"z":2558.5,"yaw":-68.2,"pitch":5.66,"fov":75,"width":1280,"height":720,"time":6000,"weather":"clear","smooth":true,"entities":3,"tags":["entities","late","large"]},
+    {"id":"breaking/behind","scene":"breaking","x":2368.5,"y":-57.4,"z":2565,"yaw":-180,"pitch":30.96,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":3,"tags":["blocks","late"]},
+    {"id":"breaking/bedrock","scene":"breaking","x":2364,"y":-58.4,"z":2563.2,"yaw":-180,"pitch":32.91,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":3,"tags":["blocks","late"]},
+    {"id":"breaking/frame","scene":"breaking","x":2368.5,"y":-58.5,"z":2563,"yaw":-180,"pitch":36.25,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":3,"tags":["blocks","late"]},
+    {"id":"breaking/behind-large","scene":"breaking","x":2368.5,"y":-57.4,"z":2565,"yaw":-180,"pitch":30.96,"fov":75,"width":1280,"height":720,"time":6000,"weather":"clear","smooth":true,"entities":3,"tags":["blocks","late","large"]},
     {"id":"natural/p01-surface","scene":"natural","x":-231.5,"y":93.62,"z":-231.5,"yaw":-180,"pitch":5,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":0,"tags":["natural","surface"],"world":"natural"},
     {"id":"natural/p01-surface-back","scene":"natural","x":-231.5,"y":93.62,"z":-231.5,"yaw":0,"pitch":14,"fov":75,"width":640,"height":360,"time":6000,"weather":"clear","smooth":true,"entities":0,"tags":["natural","surface"],"world":"natural"},
     {"id":"natural/p01-surface-dusk","scene":"natural","x":-231.5,"y":93.62,"z":-231.5,"yaw":-180,"pitch":5,"fov":75,"width":640,"height":360,"time":12800,"weather":"clear","smooth":true,"entities":0,"tags":["natural","surface","time"],"world":"natural"},

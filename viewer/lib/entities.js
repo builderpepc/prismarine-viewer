@@ -8,6 +8,7 @@ const Entity = require('./entity/Entity')
 const { getItemMesh, animateItem } = require('./entity/Item')
 const { dispose3 } = require('./dispose')
 const { javaRandom } = require('./blockRandom')
+const { FishingLine, handPosition } = require('./fishing')
 const { loadTexture } = globalThis.isElectron ? require('./utils.electron.js') : require('./utils')
 const { gameData, buildLayers, gameEntity, gamePartCubes, hasGameModel, gameModelFar, gameModelBox, variantNames, gameEntityMesh, poseGameModel, showSkinParts, hangCape, flapCape, rotateGameModelPart, faceGameModel, REST_AGE, withTexture, texturePath, saddle, wearOnBody } = require('./gameModels')
 const { flameMesh, faceFlames } = require('./entity/flame')
@@ -169,7 +170,7 @@ function dress (mesh, entity) {
 // Put into a mesh's hands what its entity holds at this moment (`use`: { using, useTicks })
 function holdWhat (mesh, use = mesh.use ?? {}) {
   mesh.use = use
-  if (mesh.holds) holdItems(mesh, mesh.holds, { mainArm: mesh.mainArm, ...use }, mesh.version)
+  if (mesh.holds) holdItems(mesh, mesh.holds, { mainArm: mesh.mainArm, fishing: !!mesh.fishing, ...use }, mesh.version)
 }
 
 // LivingEntity's flags: 1 is using an item, 2 with the off hand
@@ -1154,6 +1155,9 @@ class Entities {
     this.lastAnimate = now
     if (camera) {
       this.camera = camera
+      // (who has a bobber out, by id)
+      const fishers = new Set()
+      for (const [id, mesh] of Object.entries(this.entities)) if (mesh.entityName === 'fishing_bobber' && this.known[id]?.owner !== undefined) fishers.add(String(this.known[id].owner))
       for (const [id, mesh] of Object.entries(this.entities)) {
         if (mesh.display) {
           // (what it shows, once known; turned to the camera where it is so)
@@ -1161,6 +1165,15 @@ class Entities {
           orientDisplay(mesh, this.known[id], camera, this.stillItems)
         }
         if (mesh.gameModel) faceGameModel(mesh, camera)
+        if (mesh.entityName === 'fishing_bobber') this.fishLine(mesh, this.known[id])
+        // (a player with a bobber out holds the rod cast)
+        if (mesh.gameModel?.avatar) {
+          const fishing = fishers.has(String(id))
+          if (!!mesh.fishing !== fishing) {
+            mesh.fishing = fishing
+            holdWhat(mesh)
+          }
+        }
         // (an end crystal by its own clock, which starts where the client picks at random; a still picture holds it)
         if (mesh.entityName === 'end_crystal' && mesh.gameModel) {
           mesh.crystalClock ??= { start: Math.floor(Math.random() * 100000), at: performance.now() }
@@ -1176,7 +1189,7 @@ class Entities {
         if (mesh.gameModel && (mesh.entityName === 'enderman' || mesh.entityName?.endsWith('minecart'))) carryBlock(mesh, this.known[id]?.meta, this.blockModelOf, this.blockAtlas)
         if (mesh.flames) faceFlames(mesh.flames, camera, mesh.rotation.y)
         // (not drawn beyond its type's distance, as in the game)
-        if (mesh.drawFar !== undefined) mesh.visible = mesh.position.distanceTo(camera.position) < mesh.drawFar * this.viewScale
+        if (mesh.drawFar !== undefined) mesh.visible = !mesh.ownerless && mesh.position.distanceTo(camera.position) < mesh.drawFar * this.viewScale
       }
     }
     this.seatRiders()
@@ -1346,6 +1359,36 @@ class Entities {
   }
 
   // Do away with an entity's mesh and what goes with it
+  // A bobber's line to the hand its owner fishes with (FishingHookRenderer); a bobber with no player to hold it is not
+  // drawn (FishingHookRenderer.shouldRender)
+  fishLine (mesh, record) {
+    const owner = this.entities[record?.owner]
+    const ownerRecord = this.known[record?.owner]
+    mesh.ownerless = !owner || ownerRecord?.name !== 'player'
+    if (mesh.ownerless) {
+      mesh.visible = false
+      return
+    }
+    if (!mesh.fishingLine) {
+      mesh.fishingLine = new FishingLine()
+      mesh.add(mesh.fishingLine)
+      const dispose = mesh.dispose
+      mesh.dispose = () => {
+        dispose?.()
+        mesh.fishingLine.dispose()
+      }
+    }
+    // (FishingHookRenderer.getHoldingArm: the main arm if a rod is in the main hand, else the other; the game's yaw of
+    // the body, which the viewer turns the model by the other way round)
+    const mainArm = owner.mainArm ?? 'right'
+    const arm = itemName(owner.holds?.main) === 'fishing_rod' ? mainArm : (mainArm === 'right' ? 'left' : 'right')
+    const hand = handPosition(owner.position, Math.PI - owner.rotation.y, arm === 'right' ? 1 : -1, isCrouching(ownerRecord?.meta))
+    mesh.fishingLine.show(mesh.position, hand, this.screenSize ?? { width: 640, height: 360 })
+    // (in the world's axes, the line's points being so: the bobber itself is not turned)
+    mesh.fishingLine.position.set(0, 0, 0)
+    mesh.fishingLine.rotation.y = -mesh.rotation.y
+  }
+
   // What casts a shadow (EntityRenderer.getShadowRadius and getShadowStrength, as the models file has them for each
   // model; a dropped item's, the item entity's): [{ at, radius, strength }], none for the invisible or the unseen
   shadowCasters () {
@@ -1391,7 +1434,9 @@ class Entities {
       // there, flames and all: EntityRenderer.getBlockLightLevel; a display by its own brightness, where it gives one)
       const eye = (mesh.modelKey && gameEntity(mesh.modelKey)?.eye) ?? 0.5
       const override = mesh.display ? brightnessOverride(this.known[id]?.meta) : null
-      const color = override && this.leashLight ? this.leashLight.color(override[0], override[1]) : colorAt({ x: mesh.position.x, y: mesh.position.y + eye, z: mesh.position.z }, mesh.flames ? 15 : undefined)
+      // (a glow frame at block light 5 at least: ItemFrameRenderer.getBlockLightLevel)
+      const least = mesh.flames ? 15 : mesh.entityName === 'glow_item_frame' ? 5 : undefined
+      const color = override && this.leashLight ? this.leashLight.color(override[0], override[1]) : colorAt({ x: mesh.position.x, y: mesh.position.y + eye, z: mesh.position.z }, least, mesh.entityName !== 'glow_item_frame')
       if (!color) continue
       // (a name is never quite dark: LightCoordsUtil.lightCoordsWithEmission(light, 2), but for someone sneaking)
       // (at the same place as the entity's own light: EntityRenderer's lightCoords)
@@ -1416,6 +1461,15 @@ class Entities {
         if (tint) part.material.color.setRGB(color[0] * tint[0], color[1] * tint[1], color[2] * tint[2])
         else part.material.color.setRGB(color[0], color[1], color[2])
       })
+      // (what a glow frame holds, at full light: ItemFrameRenderer.getLightCoords)
+      if (mesh.entityName === 'glow_item_frame' && mesh.framedItem && this.leashLight) {
+        const full = this.leashLight.color(15, 15)
+        mesh.framedItem.traverse((part) => {
+          if (!part.material?.color || part.material.userData.glowFrame || part.material.userData.bright) return
+          const tint = part.material.userData.tint ?? [1, 1, 1]
+          part.material.color.setRGB(full[0] * tint[0], full[1] * tint[1], full[2] * tint[2])
+        })
+      }
     }
   }
 
@@ -1443,6 +1497,8 @@ class Entities {
       if (entity.leashHolder !== undefined) record.leashHolder = entity.leashHolder
       if (entity.bedFacing !== undefined) record.bedFacing = entity.bedFacing
       if (entity.blockState !== undefined) record.blockState = entity.blockState
+      // (who cast a bobber, by id)
+      if (entity.owner !== undefined) record.owner = entity.owner
       if (entity.vehicle !== undefined) record.vehicle = entity.vehicle
       if (entity.frameItem !== undefined) {
         record.frameItem = entity.frameItem

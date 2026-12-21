@@ -1267,6 +1267,10 @@ public final class ModelDumper {
                 if (spec.has("use")) {
                     user.use(stack, spec.get("use").getAsInt());
                 }
+                if (spec.has("fishing") && spec.get("fishing").getAsBoolean()) {
+                    user.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+                    user.fishing = new net.minecraft.world.entity.projectile.FishingHook(EntityType.FISHING_BOBBER, this.level);
+                }
                 items.add(key, this.item(stack, user));
             } catch (Throwable problem) {
                 this.problems.add("item " + key + ": " + problem);

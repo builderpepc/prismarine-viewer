@@ -4,6 +4,7 @@
  */
 import type { Scene } from "../scene.js";
 
+import { breaking, fishing } from "./among.js";
 const LATE = ["late"];
 const invisibleForever = 'active_effects:[{id:"minecraft:invisibility",duration:-1,show_particles:0b}]';
 
@@ -577,7 +578,7 @@ const portals: Scene = {
  * Maps in frames: one of every map colour at each of its four brightnesses (two pixels a colour across, a quarter
  * of the map down for each brightness, the first colour none: see-through), one with a shape whose way up shows and
  * a corner left empty, turned in its frame, the same in a glow frame and in an invisible one, and a map the client
- * has no data for (drawn as the item).
+ * has no data for (drawn as the item); above them, an item in a glow frame and in a plain one.
  */
 const maps: Scene = {
   name: "maps",
@@ -611,6 +612,9 @@ const maps: Scene = {
     frame("glow_item_frame", 1, 1, 9002, ",ItemRotation:3b");
     frame("item_frame", 3, 1, 9002, ",Invisible:1b");
     frame("item_frame", 5, 1, 9099);
+    // (an item in a glow frame, at full light; in a plain one beside it, at the place's)
+    builder.summonRaw("glow_item_frame", [-1, 2, 2], '{Facing:2b,Fixed:1b,Invulnerable:1b,Item:{id:"minecraft:golden_apple",count:1}}');
+    builder.summonRaw("item_frame", [1, 2, 2], '{Facing:2b,Fixed:1b,Invulnerable:1b,Item:{id:"minecraft:golden_apple",count:1}}');
     builder.view("front", [0, 1.6, -4], [0, 1.4, 3]);
     builder.view("palette", [-5, 1.5, 0.6], [-5, 1.5, 3]);
     builder.view("turned", [-2, 1.5, 0.3], [-2, 1.5, 3]);
@@ -650,4 +654,4 @@ const shadows: Scene = {
   },
 };
 
-export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows];
+export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking];

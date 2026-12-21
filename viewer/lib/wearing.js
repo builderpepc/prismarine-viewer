@@ -183,7 +183,7 @@ function useStates (name) {
  * `items`: { main, off, head }; `state`: { mainArm, using ('main' or 'off'), useTicks }. Only what changed
  * is made anew, so this can be called for every picture.
  */
-function holdItems (mesh, { main = null, off = null, head = null } = {}, { mainArm = 'right', using = null, useTicks = 0 } = {}, version) {
+function holdItems (mesh, { main = null, off = null, head = null } = {}, { mainArm = 'right', using = null, useTicks = 0, fishing = false } = {}, version) {
   const host = mesh.gameModel
   const own = gameEntity(host.key) ?? {}
   if (!mesh.hung) mesh.hung = {}
@@ -202,7 +202,12 @@ function holdItems (mesh, { main = null, off = null, head = null } = {}, { mainA
       if (itemName(item) === 'spyglass' && used !== undefined && own.hat) {
         // PlayerItemInHandLayer.renderItemHeldToEye
         wanted[arm] = { at: own.hat, item, key: 'spyglass', display: 'head', shift: [arm === 'right' ? 2.5 / 16 : -2.5 / 16, -0.0625, 0] }
-      } else wanted[arm] = { at: hands[arm] ?? own.hands[arm], item, key: heldItemKey(item, used), display: arm === 'right' ? 'hand' : 'lefthand' }
+      } else {
+        // (a rod cast, while its bobber is out: the main hand's, or the other's where the main hand holds none;
+        // FishingRodCast)
+        const cast = fishing && itemName(item) === 'fishing_rod' && (hand === 'main' || itemName(main) !== 'fishing_rod') && gameItem('fishing_rod#cast')
+        wanted[arm] = { at: hands[arm] ?? own.hands[arm], item, key: cast ? 'fishing_rod#cast' : heldItemKey(item, used), display: arm === 'right' ? 'hand' : 'lefthand' }
+      }
     }
   } else if (own.hold && main) wanted.hold = { at: own.hold, item: main, key: itemName(main), display: 'given' }
   if (head && wearerEntry(host.key, 'hat') && gameData().equippable?.[itemName(head)]?.[0] !== 'head') {

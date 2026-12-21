@@ -17,6 +17,8 @@ export interface PlayerActor {
   sneak?: boolean;
   /** The hand they use their item with, from when they have it to the end. */
   use?: "main" | "off";
+  /** A block they start to break (from the scene's origin). */
+  dig?: Point;
 }
 
 const LATE = ["late"];

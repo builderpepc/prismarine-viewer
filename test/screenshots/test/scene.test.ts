@@ -112,10 +112,11 @@ describe("the manifest", () => {
     expect(manifest.views.some((view) => !view.smooth)).toBe(true);
     expect(new Set(manifest.views.map((view) => view.weather))).toEqual(new Set(["clear", "rain", "thunder"]));
     expect(manifest.views.some((view) => view.width === 1280)).toBe(true);
-    // (three in the water and one in the dim room, four in the players scene, eight dressed ones, four with names to read)
-    expect(manifest.actors).toHaveLength(20);
-    expect(new Set(manifest.actors.map((actor) => actor.name)).size).toBe(20);
-    expect(manifest.actors.filter((actor) => actor.sneak === true)).toHaveLength(2);
+    // (three in the water and one in the dim room, four in the players scene, eight dressed ones, four with names to
+    // read, three fishing, one of them crouched, three breaking blocks)
+    expect(manifest.actors).toHaveLength(26);
+    expect(new Set(manifest.actors.map((actor) => actor.name)).size).toBe(26);
+    expect(manifest.actors.filter((actor) => actor.sneak === true)).toHaveLength(3);
     expect(manifest.actors.find((actor) => actor.name === "Ena")?.commands).toContain("item replace entity Ena weapon.mainhand with minecraft:diamond_sword");
   });
 

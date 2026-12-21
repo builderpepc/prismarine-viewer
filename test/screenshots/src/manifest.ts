@@ -120,6 +120,8 @@ export interface Actor {
   /** Whether they sneak, and the hand they use an item with, throughout. */
   sneak?: boolean;
   use?: "main" | "off";
+  /** A block they start to break (world coordinates), and never finish: how far they are goes by the ticks a view runs. */
+  dig?: [number, number, number];
 }
 
 /** Everything both capture paths need. */

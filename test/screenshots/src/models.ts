@@ -25,6 +25,8 @@ export interface ItemStateSpec {
   item: string;
   components?: string;
   use?: number;
+  /** Held in the main hand by one with a bobber out (a rod cast: FishingRodCast). */
+  fishing?: boolean;
 }
 
 /** Every member of a registry of variants as `<type>#<member>`; `%s` in the NBT is the member's id. */
@@ -152,6 +154,7 @@ export const ITEM_STATES: ItemStateSpec[] = [
   // (a shield with a base colour, on its patterned base: the viewer tints that and adds the patterns)
   { key: "shield#patterned", item: "shield", components: '{"minecraft:base_color":"white"}' },
   { key: "shield@0#patterned", item: "shield", components: '{"minecraft:base_color":"white"}', use: 1 },
+  { key: "fishing_rod#cast", item: "fishing_rod", fishing: true },
 ];
 
 /** The registries whose every member is a look of a type. */

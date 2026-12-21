@@ -102,4 +102,61 @@ export const dimRoom: Scene = {
   },
 };
 
+/**
+ * Who fishes at the pond of `fishing`: one with the rod in the main hand, one with it in the other (the line then
+ * comes from that hand), and one crouching. The world being frozen, each bobber hangs where it was cast from.
+ */
+export const FISHING_PLAYERS: PlayerActor[] = [
+  { name: "Angler", offset: [-2.5, 0, 0.5], yaw: 0, pitch: 20, gear: { "weapon.mainhand": "fishing_rod" }, use: "main" },
+  { name: "Lefty", offset: [0.5, 0, 0.5], yaw: 20, pitch: 10, gear: { "weapon.offhand": "fishing_rod" }, use: "off" },
+  { name: "Crouch", offset: [3.5, 0, 0.5], yaw: -15, pitch: 30, gear: { "weapon.mainhand": "fishing_rod" }, sneak: true, use: "main" },
+];
+
+/**
+ * Who starts to break a block in `breaking`. A player's breaking goes on with the server's ticks even in a frozen
+ * world (players are not frozen), so how far one has got depends on the clock: only a block that cannot be broken
+ * holds still, at the first stage (its progress nought: ServerPlayerGameMode.handleBlockBreakAction).
+ */
+export const BREAKING_PLAYERS: PlayerActor[] = [
+  { name: "Delver", offset: [-3.5, 0, -0.5], yaw: 0, pitch: 40, dig: [-4, 0, 1] },
+  { name: "Mason", offset: [0.5, 0, -0.5], yaw: 0, pitch: 40, dig: [0, 0, 1] },
+  { name: "Feller", offset: [4.5, 0, -0.5], yaw: 0, pitch: 40, dig: [4, 0, 1] },
+];
+
+/**
+ * Blocks being broken, the first crack over each block's own model (LevelRenderer's destroying blocks, as the server
+ * tells the others): bedrock, an end portal frame (a shape of its own) and a structure block.
+ */
+export const breaking: Scene = {
+  name: "breaking",
+  tags: ["blocks", ...LATE],
+  build(builder) {
+    builder.fill([-8, -1, -6], [8, -1, 8], "smooth_stone");
+    builder.set([-4, 0, 1], "bedrock");
+    builder.set([0, 0, 1], "end_portal_frame[facing=west,eye=true]");
+    builder.set([4, 0, 1], "structure_block[mode=save]");
+    // (and the same beside each, not being broken)
+    builder.set([-5, 0, 1], "bedrock");
+    builder.set([1, 0, 1], "end_portal_frame[facing=west,eye=true]");
+    builder.set([5, 0, 1], "structure_block[mode=save]");
+    // (from behind the blocks, the breakers on the far side)
+    builder.view("behind", [0.5, 2.6, 5], [0.5, 0.5, 1.5]);
+    builder.view("bedrock", [-4, 1.6, 3.2], [-4, 0.5, 1.5]);
+    builder.view("frame", [0.5, 1.5, 3], [0.5, 0.4, 1.5]);
+  },
+};
+
+/** Fishing lines from players' rods to their bobbers (FishingHookRenderer). */
+export const fishing: Scene = {
+  name: "fishing",
+  tags: ["entities", ...LATE],
+  build(builder) {
+    builder.fill([-8, -1, -6], [8, -1, 8], "smooth_stone");
+    builder.fill([-6, -1, 2], [6, -1, 7], "water");
+    builder.view("side", [-6.5, 2, -1.5], [1, 1.2, 1.5]);
+    builder.view("front", [0.5, 2.2, 6.5], [0.5, 1, 0.5]);
+    builder.view("behind", [1, 2.6, -4], [0.5, 1, 2]);
+  },
+};
+
 export const AMONG_SCENES: Scene[] = [wading, dimRoom];

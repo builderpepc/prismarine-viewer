@@ -369,13 +369,20 @@ Minecraft 26.1.2 (the class, shader or data file is named in the code):
   half and half, stopped by what blocks light but bedrock) and only on a pyramid (`updateBase`), drawn as
   `BeaconRenderer` draws it: a solid beam turning with the world's age and a faint glow about it, the texture
   running up both, wider far off.
+- **Blocks being broken** (`viewer/lib/cracks.js`): the crack of each stage over the block's own model, laid as
+  `SheetedDecalTextureGenerator` lays it and multiplied into the block, for other players' breaking as the server
+  tells it and for the bot's own as its client would draw it (how far through the time the block takes).
+- **Fishing** (`viewer/lib/fishing.js`): a bobber's line to the hand its owner fishes with (`FishingHookRenderer`),
+  sagging, in the game's lines, as wide on the screen as the game's are; the rod held cast while its bobber is out.
+  A bobber with no player to hold it is not drawn.
 - **Entity shadows** (`viewer/lib/shadows.js`): as the game casts them with Entity Shadows on
   (`EntityRenderer.extractShadow`): a round dark patch on the tops of the whole blocks under an entity, as wide and
   as dark as its renderer says (the models file has each one's), fainter the higher the entity, the darker the
   place and the farther the camera.
 - **Maps in item frames**: the map's picture from the colours the server sends (`MapColor.getColorFromPackedId`,
   as the models file has every colour), turned with the frame, in the larger frame the game puts about a map, a
-  glow frame's at block light 13; a map the client has no data for is drawn as the item. (Markers are not drawn.)
+  glow frame's at block light 13 (an item in one at full light, the frame itself never darker than block light 5); a
+  map the client has no data for is drawn as the item. (Markers are not drawn.)
   The server sends a framed map's picture once, as the bot joins or first comes near it: to have it in a viewer
   started after the bot has joined, call `require('prismarine-viewer').rememberWorld(bot)` right after
   `mineflayer.createBot`.

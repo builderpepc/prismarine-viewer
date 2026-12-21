@@ -687,7 +687,7 @@ function wornScales (model, type, wearing) {
 
 // The game's renderers of flat things that always face the viewer (thrown items, experience orbs), and how high
 // each lifts what it draws before turning it to the camera (ExperienceOrbRenderer: translate(0, 0.1, 0))
-const CAMERA_FACING_RENDERERS = new Map([['ThrownItemRenderer', 0], ['ExperienceOrbRenderer', 0.1], ['DragonFireballRenderer', 0]])
+const CAMERA_FACING_RENDERERS = new Map([['ThrownItemRenderer', 0], ['ExperienceOrbRenderer', 0.1], ['DragonFireballRenderer', 0], ['FishingHookRenderer', 0]])
 
 // Turn a camera-facing game model to a camera (a no-op for any other)
 function faceGameModel (mesh, camera) {

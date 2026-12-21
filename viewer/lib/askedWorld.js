@@ -23,6 +23,7 @@ class AskedWorld {
     this.bits = new Map() // 'state,x,y,z' -> the same
     this.models = new Map() // 'state' -> the same
     this.beams = new Map() // 'x,y,z' -> the same
+    this.placed = new Map() // 'x,y,z' -> the same
     this.wasInWater = false
     this.refreshed = -Infinity
   }
@@ -60,6 +61,11 @@ class AskedWorld {
     return this.look(this.models, [stateId])
   }
 
+  // The model of the block at a place (models.js blockModelFaces, for its state there); null while not known
+  blockModelAt (x, y, z) {
+    return this.look(this.placed, [x, y, z])
+  }
+
   // A beacon's beam, as World.beamAt has it; null while not known
   beamAt (x, y, z) {
     return this.look(this.beams, [x, y, z])
@@ -86,8 +92,8 @@ class AskedWorld {
   update (now = performance.now()) {
     const again = now - this.refreshed > AGAIN_MS
     if (again) this.refreshed = now
-    const question = { epoch: this.epoch, lights: [], columns: [], waters: [], shapes: [], bits: [], models: [], beams: [] }
-    for (const name of ['lights', 'columns', 'waters', 'shapes', 'bits', 'models', 'beams']) {
+    const question = { epoch: this.epoch, lights: [], columns: [], waters: [], shapes: [], bits: [], models: [], beams: [], placed: [] }
+    for (const name of ['lights', 'columns', 'waters', 'shapes', 'bits', 'models', 'beams', 'placed']) {
       for (const [key, entry] of this[name]) {
         if (again && !entry.used) this[name].delete(key)
         else if (again || !entry.asked) question[name].push(...entry.at)
@@ -95,12 +101,13 @@ class AskedWorld {
         if (again) entry.used = false
       }
     }
-    if (question.lights.length + question.columns.length + question.waters.length + question.shapes.length + question.bits.length + question.models.length + question.beams.length > 0) this.ask(question)
+    if (question.lights.length + question.columns.length + question.waters.length + question.shapes.length + question.bits.length + question.models.length + question.beams.length + question.placed.length > 0) this.ask(question)
   }
 
   // The answer to a question: an array of what was found for each place, in its order
-  hear ({ epoch, question, lights, columns, waters, shapes = [], bits = [], models = [], beams = [] }) {
+  hear ({ epoch, question, lights, columns, waters, shapes = [], bits = [], models = [], beams = [], placed = [] }) {
     if (epoch !== this.epoch) return
+    placed.forEach((answer, i) => this.learn(this.placed, question.placed.slice(i * 3, i * 3 + 3), answer))
     beams.forEach((answer, i) => this.learn(this.beams, question.beams.slice(i * 3, i * 3 + 3), answer))
     models.forEach((answer, i) => this.learn(this.models, question.models.slice(i, i + 1), answer))
     bits.forEach((answer, i) => this.learn(this.bits, question.bits.slice(i * 4, i * 4 + 4), answer))
@@ -121,8 +128,12 @@ class AskedWorld {
  * z)`, and for blocks' models as entities draw them, `modelOf(stateId)`.
  */
 function answer (world, question, bitsOf = () => null, modelOf = () => null) {
-  const { epoch, lights, columns, waters, shapes = [], bits = [], models = [], beams = [] } = question
-  const found = { epoch, question, lights: [], columns: [], waters: [], shapes: [], bits: [], models: [], beams: [] }
+  const { epoch, lights, columns, waters, shapes = [], bits = [], models = [], beams = [], placed = [] } = question
+  const found = { epoch, question, lights: [], columns: [], waters: [], shapes: [], bits: [], models: [], beams: [], placed: [] }
+  for (let i = 0; i < placed.length; i += 3) {
+    const stateId = world.stateAt(placed[i], placed[i + 1], placed[i + 2])
+    found.placed.push(stateId === undefined ? null : modelOf(stateId))
+  }
   for (let i = 0; i < beams.length; i += 3) found.beams.push(world.beamAt(beams[i], beams[i + 1], beams[i + 2]))
   for (const stateId of models) found.models.push(modelOf(stateId))
   for (let i = 0; i < bits.length; i += 4) found.bits.push(bitsOf(bits[i], bits[i + 1], bits[i + 2], bits[i + 3]))

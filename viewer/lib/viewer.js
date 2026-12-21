@@ -9,6 +9,7 @@ const { computeEnvironment, computeFog, lightmapColor, DAYLIGHT, effectsLight } 
 const { flashedEnvironment } = require('./lightning')
 const { ParticleEngine } = require('./particles')
 const { EntityShadows } = require('./shadows')
+const { BlockCracks } = require('./cracks')
 const { campfireTick } = require('./ambient')
 const { precipitationAt: precipitationKindAt } = require('./biomeTemperature')
 
@@ -393,6 +394,12 @@ class Viewer {
   }
 
   // The environment again when lightning starts or stops flashing the sky
+  // The blocks being broken, once the assets' version is known
+  blockCracks () {
+    if (!this.cracks && this.assetsVersion) this.cracks = new BlockCracks(this.scene, this.assetsVersion)
+    return this.cracks
+  }
+
   // Every entity's shadow, with the Entity Shadows option on (EntityRenderer.extractShadow)
   castShadows () {
     if (!this.entityShadowsOn) {
@@ -481,6 +488,9 @@ class Viewer {
     this.world.setVersion(version, assetsVersion)
     this.entities.setVersion(assetsVersion)
     this.sky.setVersion(assetsVersion)
+    // (no block is being broken in another world)
+    this.cracks?.clear()
+    this.cracks = null
     this.precipitation.setVersion(assetsVersion)
     this.assetsVersion = assetsVersion
     if (this.particles) {
@@ -639,10 +649,11 @@ class Viewer {
   // The colour entity materials are multiplied by at a position: the lightmap for the light there
   // (the game lights an entity with the lightmap at the block it stands in)
   // `emission`: the least light it has of its own.
-  entityLightAt (pos, emission = 0) {
+  // (`emission`: the least light it is lit by, block and sky, or block light alone unless `skyToo`)
+  entityLightAt (pos, emission = 0, skyToo = true) {
     const light = this.lightSource && this.lightSource.lightAt(pos)
     if (!light) return null
-    return lightmapColor(Math.max(light.block, emission) / 15, Math.max(light.sky, emission) / 15, this.environment)
+    return lightmapColor(Math.max(light.block, emission) / 15, Math.max(light.sky, skyToo ? emission : 0) / 15, this.environment)
   }
 
   listen (emitter) {
@@ -666,6 +677,8 @@ class Viewer {
     emitter.on('entityEvent', ({ id, name, event, item, yaw, pitch, explosions }) => this.particles?.entityEvent(event, name, () => this.entityBox(id), { item, yaw, pitch, explosions }))
     emitter.on('elderGuardian', () => this.elderGuardian())
     emitter.on('map', ({ id, colors }) => this.entities.setMap(id, colors))
+    // (a block being broken, and how far: cracks.js)
+    emitter.on('blockBreakProgress', ({ breaker, pos, stage }) => this.blockCracks()?.set(breaker, pos, stage))
     emitter.on('tickingState', ({ rate = 20, frozen = false } = {}) => { this.ticking = { rate, frozen } })
 
     emitter.on('loadChunk', ({ x, z, chunk }) => {
@@ -721,6 +734,8 @@ class Viewer {
     this.world.update()
     this.world.updateSight(this.camera.position)
     this.world.faceTheCamera(this.camera.position)
+    // (the window's size, which the game's lines are as wide as a part of)
+    this.entities.screenSize = { width: this.domElement?.width || 640, height: this.domElement?.height || 360 }
     this.entities.animate(this.camera)
     this.animateParticles()
     this.placeFaces()
@@ -728,13 +743,14 @@ class Viewer {
     this.world.blockEntities.showBeams((x, y, z) => this.world.asked?.beamAt(x, y, z) ?? null, this.camera.position)
     this.world.blockEntities.showPortals((x, y, z) => this.world.asked?.shapesAt(x, y, z) ?? null)
     this.castShadows()
+    this.cracks?.update((x, y, z) => this.world.asked?.blockModelAt(x, y, z) ?? null)
     // (the glint runs with the time the game has run, times its speed, 0.5 by default; a still picture holds it)
     animateGlint(this.entities.stillItems ? 0 : performance.now() * 0.5 * 8)
     this.world.blockEntities.nearCamera(this.camera.position)
     this.followBiome()
     this.followFlash()
     this.updateFog()
-    this.entities.setLight((pos, emission) => this.entityLightAt(pos, emission))
+    this.entities.setLight((pos, emission, skyToo) => this.entityLightAt(pos, emission, skyToo))
     // (whether a swimmer is in water, Entity.isInWater: by the water at its feet, a little up)
     if (!this.entities.inWater) this.entities.inWater = (pos) => typeof this.lightSource?.inWater === 'function' && !!this.lightSource.inWater({ x: pos.x, y: pos.y + 0.1, z: pos.z })
     // (a lead is lit along its length by the light's levels, each turned into a colour by the lightmap)

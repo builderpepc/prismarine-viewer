@@ -1,5 +1,5 @@
 /** Scenes about the world rather than single blocks: biome tints, light, weather, the sky, entities and whole places. */
-import { AMONG_SCENES, DIM_PLAYERS, WADING_PLAYERS } from "./among.js";
+import { AMONG_SCENES, BREAKING_PLAYERS, DIM_PLAYERS, FISHING_PLAYERS, WADING_PLAYERS } from "./among.js";
 import type { Actor } from "../manifest.js";
 import { MOVING_SCENES, NAMED_PLAYERS, WARDROBE_PLAYERS, type PlayerActor } from "./moving.js";
 import { NOON, type Point, type Scene, type SceneBuilder } from "../scene.js";
@@ -441,7 +441,7 @@ export const PLAYER_ACTORS: PlayerActor[] = [
 ];
 
 /** The players of each scene that has any, by its name. */
-const SCENE_PLAYERS: Record<string, PlayerActor[]> = { players: PLAYER_ACTORS, wardrobe: WARDROBE_PLAYERS, "name-tags": NAMED_PLAYERS, wading: WADING_PLAYERS, "dim-room": DIM_PLAYERS };
+const SCENE_PLAYERS: Record<string, PlayerActor[]> = { players: PLAYER_ACTORS, wardrobe: WARDROBE_PLAYERS, "name-tags": NAMED_PLAYERS, wading: WADING_PLAYERS, "dim-room": DIM_PLAYERS, fishing: FISHING_PLAYERS, breaking: BREAKING_PLAYERS };
 
 /** A scene's actors in world coordinates. */
 export function actorsAt(scene: string, origin: Point): Actor[] {
@@ -456,6 +456,7 @@ export function actorsAt(scene: string, origin: Point): Actor[] {
     ...(actor.gear === undefined ? {} : { commands: Object.entries(actor.gear).map(([slot, item]) => `item replace entity ${actor.name} ${slot} with minecraft:${item}`) }),
     ...(actor.sneak === undefined ? {} : { sneak: actor.sneak }),
     ...(actor.use === undefined ? {} : { use: actor.use }),
+    ...(actor.dig === undefined ? {} : { dig: [origin[0] + actor.dig[0], origin[1] + actor.dig[1], origin[2] + actor.dig[2]] as [number, number, number] }),
   }));
 }
 

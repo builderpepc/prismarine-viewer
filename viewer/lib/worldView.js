@@ -419,7 +419,7 @@ function bedFacing (bot, entity) {
 }
 
 function entityDescription (bot, e) {
-  return { id: e.id, name: e.name, ...(e.name === 'falling_block' && bot.viewerObjectData?.has(e.id) ? { blockState: bot.viewerObjectData.get(e.id) } : {}), bedFacing: bedFacing(bot, e), pos: e.position, pitch: e.pitch, yaw: e.yaw, headYaw: e.headYaw, width: e.width, height: e.height, username: e.username, riding: isRiding(bot, e), vehicle: isRiding(bot, e) ? e.vehicle.id : null, leashHolder: leashHolderOf(bot, e) ?? null, ...droppedItem(bot.registry, e), ...entityLook(bot.registry, e), equipment: e === bot.entity ? ownEquipment(bot) : entityEquipment(bot.registry, e), nameTag: entityNameTag(bot, e), outlineColor: entityOutlineColor(bot, e), ...playerSkin(bot, e) }
+  return { id: e.id, name: e.name, ...(e.name === 'falling_block' && bot.viewerObjectData?.has(e.id) ? { blockState: bot.viewerObjectData.get(e.id) } : {}), ...(e.name === 'fishing_bobber' && bot.viewerObjectData?.has(e.id) ? { owner: bot.viewerObjectData.get(e.id) } : {}), bedFacing: bedFacing(bot, e), pos: e.position, pitch: e.pitch, yaw: e.yaw, headYaw: e.headYaw, width: e.width, height: e.height, username: e.username, riding: isRiding(bot, e), vehicle: isRiding(bot, e) ? e.vehicle.id : null, leashHolder: leashHolderOf(bot, e) ?? null, ...droppedItem(bot.registry, e), ...entityLook(bot.registry, e), equipment: e === bot.entity ? ownEquipment(bot) : entityEquipment(bot.registry, e), nameTag: entityNameTag(bot, e), outlineColor: entityOutlineColor(bot, e), ...playerSkin(bot, e) }
 }
 
 // Who holds an entity's lead, by id, or undefined. The server says so in an attach_entity packet, which
@@ -520,7 +520,25 @@ class WorldView extends EventEmitter {
         else send({ id: e.id, outlineColor: entityOutlineColor(bot, e) })
       }
     }
+    // The bot breaking a block, as its own client draws it (MultiPlayerGameMode.getDestroyStage: how far through the
+    // time the block takes, in tenths), told as another player's breaking is
+    let digging = null
+    const digStage = () => {
+      const block = bot.targetDigBlock
+      if (digging && (!block || !block.position.equals(digging.pos))) {
+        worldView.emitter.emit('blockBreakProgress', { breaker: bot.entity?.id, pos: digging.pos, stage: -1 })
+        digging = null
+      }
+      if (!block) return
+      if (!digging) digging = { pos: block.position.clone(), from: performance.now(), takes: Math.max(1, bot.digTime?.(block) ?? 1), stage: -1 }
+      const stage = Math.min(9, Math.floor((performance.now() - digging.from) / digging.takes * 10))
+      if (stage === digging.stage) return
+      digging.stage = stage
+      worldView.emitter.emit('blockBreakProgress', { breaker: bot.entity?.id, pos: { x: digging.pos.x, y: digging.pos.y, z: digging.pos.z }, stage })
+    }
     this.listeners[bot.username] = {
+      // the bot's own breaking, each tick
+      physicsTick: digStage,
       // 'move': botPosition,
       entitySpawn: function (e) {
         if (hidden(e)) return
@@ -714,6 +732,12 @@ class WorldView extends EventEmitter {
           (bot.viewerObjectData ??= new Map()).set(packet.entityId, packet.objectData)
           // (mineflayer has told of it already: what block it is, now)
           if (bot.entities[packet.entityId]?.name === 'falling_block') send({ id: packet.entityId, blockState: packet.objectData })
+          // (a bobber's: who cast it)
+          if (bot.entities[packet.entityId]?.name === 'fishing_bobber') send({ id: packet.entityId, owner: packet.objectData })
+        },
+        // another player breaking a block, and how far they are (ClientboundBlockDestructionPacket: 0 to 9, or done)
+        block_break_animation: ({ entityId, location, destroyStage }) => {
+          worldView.emitter.emit('blockBreakProgress', { breaker: entityId, pos: { x: location.x, y: location.y, z: location.z }, stage: destroyStage })
         },
         // a map's colours, or a patch of them (rememberMaps): the whole map, as it now is
         map: (packet) => {
