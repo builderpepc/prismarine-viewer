@@ -51,7 +51,11 @@ function gameModelKey (name, meta = {}, equipment) {
     looks.push((meta.wool & 16) ? '#sheared' : `#c${meta.wool & 15}`)
   } else if ((name === 'villager' || name === 'zombie_villager') && meta.villager_data) {
     const data = meta.villager_data
-    looks.push(`#${VILLAGER_TYPES[data.villagerType ?? data.type]}#${VILLAGER_PROFESSIONS[data.villagerProfession ?? data.profession]}`)
+    // (a young one's picture is its biome's alone, whatever its trade: VillagerProfessionLayer; but the trade's hat, which
+    // it does not wear, still takes the place of the biome's)
+    const type = VILLAGER_TYPES[data.villagerType ?? data.type]
+    if (meta.baby) looks.push(...(hidesTypeHat(type, VILLAGER_PROFESSIONS[data.villagerProfession ?? data.profession]) ? [`#${type}#hatless`] : []), `#${type}`)
+    else looks.push(`#${VILLAGER_TYPES[data.villagerType ?? data.type]}#${VILLAGER_PROFESSIONS[data.villagerProfession ?? data.profession]}`)
   } else if (name === 'horse' && typeof meta.type_variant === 'number') {
     // Horse.getTypeVariant: the low byte is the coat, the next the markings over it (HorseMarkingLayer)
     const markings = (meta.type_variant >> 8) & 255
@@ -104,6 +108,14 @@ function gameModelKey (name, meta = {}, equipment) {
 // The looks of a mob whose arms are posed by its anger and its weapon, most particular first
 // (SkeletonModel, AnimationUtils.animateZombieArms, IllagerModel, PiglinModel; the mob flags' bit 4 is
 // Mob.isAggressive)
+// The hats the game's villager pictures declare (their .mcmeta files' villager.hat): the type's shows unless the
+// trade's is full, or partial over a full one (VillagerProfessionLayer)
+const FULL_HAT_TRADES = new Set(['farmer', 'fisherman', 'fletcher', 'librarian', 'shepherd'])
+const FULL_HAT_TYPES = new Set(['desert', 'snow'])
+function hidesTypeHat (type, profession) {
+  return FULL_HAT_TRADES.has(profession) || (profession === 'butcher' && FULL_HAT_TYPES.has(type))
+}
+
 const PANDA_GENES = ['normal', 'lazy', 'worried', 'playful', 'brown', 'weak', 'aggressive']
 
 const zombieArmMobs = new Set(['zombie', 'husk', 'drowned', 'zombie_villager', 'zombified_piglin'])

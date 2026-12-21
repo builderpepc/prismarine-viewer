@@ -34,6 +34,8 @@ export interface VariantSpec {
   type: string;
   registry: string;
   nbt: string;
+  /** After the member in the key: `#baby` for the young of each member. */
+  suffix?: string;
 }
 
 const VILLAGER_TYPES = ["desert", "jungle", "plains", "savanna", "snow", "swamp", "taiga"];
@@ -55,6 +57,33 @@ export function modelSpecs(): ModelSpec[] {
   }
   add("sheep#sheared", "sheep", "{Sheared:1b}");
   add("sheep#sheared#baby", "sheep", "{Sheared:1b,Age:-24000}");
+  // The young of the mobs whose variants their own NBT names (the viewer looks for `<type>#<variant>#baby` first); a
+  // young villager's picture is its biome's alone, whatever its trade (VillagerProfessionLayer)
+  for (let variant = 0; variant < 7; variant++) {
+    add(`horse#${variant}#baby`, "horse", `{Variant:${variant},Age:-24000}`);
+  }
+  for (let variant = 0; variant < 5; variant++) {
+    add(`axolotl#${variant}#baby`, "axolotl", `{Variant:${variant},Age:-24000}`);
+  }
+  for (let variant = 0; variant < 4; variant++) {
+    add(`llama#${variant}#baby`, "llama", `{Variant:${variant},Age:-24000}`);
+    add(`trader_llama#${variant}#baby`, "trader_llama", `{Variant:${variant},Age:-24000}`);
+  }
+  for (const variant of [0, 1, 2, 3, 4, 5, 99]) {
+    add(`rabbit#${variant}#baby`, "rabbit", `{RabbitType:${variant},Age:-24000}`);
+  }
+  add("fox#snow#baby", "fox", '{Type:"snow",Age:-24000}');
+  add("mooshroom#brown#baby", "mooshroom", '{Type:"brown",Age:-24000}');
+  for (const gene of ["lazy", "worried", "playful", "brown", "weak", "aggressive"]) {
+    add(`panda#${gene}#baby`, "panda", `{MainGene:"${gene}",HiddenGene:"${gene}",Age:-24000}`);
+  }
+  for (const villagerType of VILLAGER_TYPES) {
+    add(`villager#${villagerType}#baby`, "villager", `{VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:${villagerType}"},Age:-24000}`);
+    add(`zombie_villager#${villagerType}#baby`, "zombie_villager", `{VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:${villagerType}"},IsBaby:1b}`);
+    // (and with a trade whose hat takes the place of the biome's, though the young wear no trade: a farmer's)
+    add(`villager#${villagerType}#hatless#baby`, "villager", `{VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:${villagerType}"},Age:-24000}`);
+    add(`zombie_villager#${villagerType}#hatless#baby`, "zombie_villager", `{VillagerData:{profession:"minecraft:farmer",level:1,type:"minecraft:${villagerType}"},IsBaby:1b}`);
+  }
   for (const villagerType of VILLAGER_TYPES) {
     for (const profession of PROFESSIONS) {
       const data = `VillagerData:{profession:"minecraft:${profession}",level:1,type:"minecraft:${villagerType}"}`;
@@ -178,6 +207,8 @@ export const VARIANT_SPECS: VariantSpec[] = [
   { type: "minecraft:pig", registry: "minecraft:pig_variant", nbt: '{variant:"%s"}' },
   { type: "minecraft:chicken", registry: "minecraft:chicken_variant", nbt: '{variant:"%s"}' },
   { type: "minecraft:frog", registry: "minecraft:frog_variant", nbt: '{variant:"%s"}' },
+  // (and their young, each in its variant's picture for the young)
+  ...["cat", "wolf", "cow", "pig", "chicken"].map((type) => ({ type: `minecraft:${type}`, registry: `minecraft:${type}_variant`, nbt: '{variant:"%s",Age:-24000}', suffix: "#baby" })),
 ];
 
 /** What the client mod answers a dump with. */

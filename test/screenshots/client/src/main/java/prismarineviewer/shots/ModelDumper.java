@@ -189,7 +189,7 @@ public final class ModelDumper {
                 String type = spec.get("type").getAsString();
                 var registry = minecraft.level.registryAccess().lookupOrThrow(net.minecraft.resources.ResourceKey.createRegistryKey(Identifier.parse(spec.get("registry").getAsString())));
                 for (Identifier member : registry.keySet()) {
-                    String key = Identifier.parse(type).getPath() + "#" + member.getPath();
+                    String key = Identifier.parse(type).getPath() + "#" + member.getPath() + (spec.has("suffix") ? spec.get("suffix").getAsString() : "");
                     try {
                         entities.add(key, dumper.entity(key, type, spec.get("nbt").getAsString().replace("%s", member.toString()), false));
                     } catch (Throwable problem) {

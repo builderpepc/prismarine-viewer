@@ -1,5 +1,6 @@
 /** Scenes added after the sweeps: each list in index.ts is closed, so new scenes go here, at the end. */
 import type { Scene } from "../scene.js";
+import { mobScene } from "./world.js";
 
 /**
  * Invisible armour stands holding things, as the camera, a spectator, sees them: their bodies see-through ghosts that
@@ -44,4 +45,24 @@ const behindGlass: Scene = {
   },
 };
 
-export const LATE_SCENES: Scene[] = [ghostHolders, behindGlass];
+// The young of every mob that has them: a zombie's kind, a piglin and a zoglin by IsBaby, the rest by their age (kept)
+const BABIES = ["armadillo", "axolotl", "bee", "camel", "cat", "chicken", "cow", "dolphin", "donkey", "drowned", "fox", "glow_squid", "goat", "happy_ghast", "hoglin", "horse", "husk", "llama", "mooshroom", "mule", "nautilus", "ocelot", "panda", "pig", "piglin", "polar_bear", "rabbit", "sheep", "skeleton_horse", "sniffer", "squid", "strider", "trader_llama", "turtle", "villager", "wolf", "zoglin", "zombie", "zombie_horse", "zombie_villager", "zombified_piglin"];
+const IS_BABY = new Set(["drowned", "husk", "piglin", "zoglin", "zombie", "zombie_villager", "zombified_piglin"]);
+const young = (type: string): [string, string] => [type, IS_BABY.has(type) ? "IsBaby:1b,PersistenceRequired:1b" : "Age:-24000,AgeLocked:1b"];
+const babyScenes = [0, 1, 2, 3, 4].map((part) => mobScene(`babies-${part + 1}`, BABIES.slice(part * 9, part * 9 + 9).map(young)));
+
+// (and the young of some variants, in their variants' pictures for the young)
+const youngVariants = mobScene("babies-variants", [
+  ["cat", 'variant:"minecraft:black",Age:-24000,AgeLocked:1b'],
+  ["wolf", 'variant:"minecraft:rusty",Age:-24000,AgeLocked:1b'],
+  ["cow", 'variant:"minecraft:cold",Age:-24000,AgeLocked:1b'],
+  ["rabbit", "RabbitType:3,Age:-24000,AgeLocked:1b"],
+  ["horse", "Variant:4,Age:-24000,AgeLocked:1b"],
+  ["llama", "Variant:2,Age:-24000,AgeLocked:1b"],
+  ["panda", 'MainGene:"brown",HiddenGene:"brown",Age:-24000,AgeLocked:1b'],
+  ["fox", 'Type:"snow",Age:-24000,AgeLocked:1b'],
+  ["villager", 'VillagerData:{type:"minecraft:desert",profession:"minecraft:farmer",level:1},Age:-24000,AgeLocked:1b'],
+  ["zombie_villager", 'VillagerData:{type:"minecraft:snow",profession:"minecraft:none",level:1},IsBaby:1b,PersistenceRequired:1b'],
+]);
+
+export const LATE_SCENES: Scene[] = [ghostHolders, behindGlass, ...babyScenes, youngVariants];

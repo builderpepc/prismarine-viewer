@@ -286,6 +286,16 @@ describe('which model an entity\'s metadata calls for', () => {
     expect(gameModelKey('horse', { type_variant: 3 + 2 * 256 })).toBe('horse#3#2')
     expect(gameModelKey('horse', { type_variant: 3 + 4 * 256 })).toBe('horse#3')
   })
+
+  test("the young of a variant in its own picture, a young villager's by its biome and the hat of its trade", () => {
+    const file = fixture()
+    for (const key of ['villager', 'villager#baby', 'villager#desert#farmer', 'villager#desert#baby', 'villager#desert#hatless#baby']) file.entities[key] = file.entities.cow
+    gameModels.setGameModels(file)
+    expect(gameModelKey('villager', { baby: true, villager_data: { villagerType: 0, villagerProfession: 0 } })).toBe('villager#desert#baby')
+    // (a farmer's hat is full: the desert's does not show, though the young wear no trade)
+    expect(gameModelKey('villager', { baby: true, villager_data: { villagerType: 0, villagerProfession: 5 } })).toBe('villager#desert#hatless#baby')
+    expect(gameModelKey('villager', { villager_data: { villagerType: 0, villagerProfession: 5 } })).toBe('villager#desert#farmer')
+  })
 })
 
 describe('where a hanging entity is, from the block the server names', () => {
