@@ -162,6 +162,15 @@ const HELD: Exhibit[][] = [
     ),
     ...COLOURS.map((colour): Exhibit => ({ block: `${colour}_bed`, extra: [[[0, 0, -1], `${colour}_bed[part=head]`]] })),
   ],
+  [
+    // (what lives in water, which stays where it is put: the world is frozen, and its fluids with it)
+    { block: "tall_seagrass", extra: [[[0, 1, 0], "tall_seagrass[half=upper]"]] },
+    ...["horn_coral", "brain_coral_fan", "bubble_coral_fan", "horn_coral_fan"].map((block) => ({ block })),
+    ...["tube", "brain", "bubble", "fire", "horn"].map((coral) => onWall(`${coral}_coral_wall_fan`)),
+    { block: "water", extra: [[[0, 1, 0], "frogspawn"]] },
+    { block: "bubble_column[drag=false]", below: "soul_sand" },
+    { block: "bubble_column[drag=true]", below: "magma_block" },
+  ],
 ];
 
 export const SWEEP_SCENES: Scene[] = [

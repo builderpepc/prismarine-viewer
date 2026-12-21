@@ -4,7 +4,7 @@
  * told of the world, the light, the time and the weather comes to it as it always does; only the moment of
  * every animation is held, as in the other two. `test --page` compares its pictures with the game's.
  */
-import { execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, statSync, utimesSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
@@ -69,7 +69,9 @@ function newest(paths: string[]): number {
 }
 
 /** Build the page's bundles if the sources are newer. */
-function buildPage(): void {
+// (built without holding up the process: the scene's players, joined before the camera, answer the server's keep-alives
+// from it, and a build of minutes would have them time out)
+async function buildPage(): Promise<void> {
   const built = ["index.js", "worker.js"].map((name) => join(VIEWER_DIR, "public", name));
   if (built.every((file) => existsSync(file)) && Math.min(...built.map((file) => statSync(file).mtimeMs)) > newest([join(VIEWER_DIR, "lib"), join(VIEWER_DIR, "viewer", "lib"), join(VIEWER_DIR, "webpack.config.js")])) {
     return;
@@ -78,7 +80,17 @@ function buildPage(): void {
     throw new Error(`${VIEWER_DIR} shares its public folder with another checkout: building its page there would replace that one's`);
   }
   console.log("building the page (webpack)");
-  execFileSync("npx", ["webpack"], { cwd: VIEWER_DIR, stdio: ["ignore", "ignore", "inherit"] });
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn("npx", ["webpack"], { cwd: VIEWER_DIR, stdio: ["ignore", "ignore", "inherit"] });
+    child.once("error", reject);
+    child.once("exit", (code) => {
+      if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error(`webpack exited with ${String(code)}`));
+      }
+    });
+  });
   // (webpack leaves a bundle that comes out the same as it was, its date too)
   for (const file of built) {
     utimesSync(file, new Date(), new Date());
@@ -131,7 +143,7 @@ const HOLD_STILL = `(() => {
 
 /** Join a server and open the web viewer on the bot. */
 export async function openPageCamera(port: number, manifest: Manifest, size: { width: number; height: number }): Promise<Camera> {
-  buildPage();
+  await buildPage();
   // (what the server sends only as one joins, kept for the viewer: as a bot's owner does, index.js rememberWorld)
   const viewerPackage = load(join(VIEWER_DIR, "index.js")) as { rememberWorld(bot: Bot): void };
   const bot = await connectBot({ host: "127.0.0.1", port, username: VIEWER_PLAYER, prepare: (made) => {
