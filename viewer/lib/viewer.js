@@ -679,7 +679,10 @@ class Viewer {
     emitter.on('map', ({ id, colors }) => this.entities.setMap(id, colors))
     // (a block being broken, and how far: cracks.js)
     emitter.on('blockBreakProgress', ({ breaker, pos, stage }) => this.blockCracks()?.set(breaker, pos, stage))
-    emitter.on('tickingState', ({ rate = 20, frozen = false } = {}) => { this.ticking = { rate, frozen } })
+    emitter.on('tickingState', ({ rate = 20, frozen = false } = {}) => {
+      this.ticking = { rate, frozen }
+      this.entities.ticking = this.ticking
+    })
 
     emitter.on('loadChunk', ({ x, z, chunk }) => {
       this.addColumn(x, z, chunk)

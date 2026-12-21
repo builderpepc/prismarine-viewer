@@ -68,7 +68,9 @@ const LOOK_KEYS = new Set(['flags', 'collar_color', 'anger_end_time', 'shared_fl
   // minecart's fire)
   'fuse', 'carry_state', 'custom_display_block', 'display_offset', 'fuel', 'creepy',
   // (arrows and bee stingers stuck in a player; where an end crystal's beam aims, and whether it has its base)
-  'arrow_count', 'stinger_count', 'beam_target', 'show_bottom'])
+  'arrow_count', 'stinger_count', 'beam_target', 'show_bottom',
+  // (a charged creeper)
+  'is_powered'])
 
 // AbstractMinecart.getDefaultDisplayBlockState and getDefaultDisplayOffset, by kind: the block, its properties,
 // how high it sits (in sixteenths, 6 unless said); a plain minecart has none (a chest's is the file's own model)
@@ -109,6 +111,9 @@ function entityLook (registry, entity) {
     // (the swirls of the effects it is under, since 1.20.5: [{ kind, data }]; whether they are faint, from a beacon)
     if (keys[index] === 'effect_particles' && Array.isArray(value)) meta.effect_particles = value.map((particle) => ({ kind: typeof particle?.type === 'string' ? particle.type.replace(/^minecraft:/, '') : registry.particles?.[particle?.type]?.name, data: particle?.data }))
     if (keys[index] === 'effect_ambience') meta.effect_ambience = !!value
+    // (a wither's health, for whether it is at half or less: WitherBoss.isPowered; what its side heads look at)
+    if (keys[index] === 'health' && entity.name === 'wither') meta.health = value
+    if ((keys[index] === 'target_b' || keys[index] === 'target_c') && entity.name === 'wither') meta[keys[index]] = value
     // (an item display's item, as what is held is told)
     if (keys[index] === 'item_stack' && entity.name === 'item_display') meta.item_stack = slotItem(registry, value)
     // (a text display's text, as runs: nameTag.js)

@@ -654,4 +654,20 @@ const shadows: Scene = {
   },
 };
 
-export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking];
+/** Swirls over a charged creeper and a wither at half its health (EnergySwirlLayer), held at an age and at another. */
+const swirls: Scene = {
+  name: "swirls",
+  tags: ["entities", ...LATE],
+  build(builder) {
+    builder.fill([-8, -1, -6], [8, -1, 8], "smooth_stone");
+    const still = "NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b";
+    builder.summonRaw("creeper", [-2.5, 0, 1.5], `{${still},powered:1b,Rotation:[200f,0f]}`);
+    builder.summonRaw("creeper", [-4.5, 0, 1.5], `{${still},Rotation:[160f,0f]}`);
+    builder.summonRaw("wither", [2.5, 0, 2.5], `{${still},Health:100f,Rotation:[180f,0f]}`);
+    builder.view("front", [0, 2.4, -5], [0, 1.4, 2]);
+    builder.view("later", [0, 2.4, -5], [0, 1.4, 2], { hold: { age: 57 } });
+    builder.view("near", [-2.5, 1.5, -0.8], [-2.5, 0.9, 1.5], { hold: { age: 23 } });
+  },
+};
+
+export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking, swirls];

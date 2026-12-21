@@ -34,7 +34,7 @@ const WALK_CYCLE = 2 * Math.PI / 0.6662
 // The render types whose pipelines light the back of a face by its normal turned round (RenderPipelines:
 // PER_FACE_LIGHTING)
 const PER_FACE_LIGHTING = /^(armor_cutout_no_cull|armor_decal_cutout_no_cull|armor_translucent|entity_cutout|entity_cutout_z_offset|entity_cutout_dissolve|entity_translucent|entity_translucent_emissive)$/
-const SKIPPED_RENDER_TYPES = /^(water_mask|breeze_wind|beacon_beam|end_portal|end_gateway|energy_swirl)/
+const SKIPPED_RENDER_TYPES = /^(water_mask|breeze_wind|beacon_beam|end_portal|end_gateway)/
 
 // What this reads of the file (ModelDumper's FORMAT): an older file still gives the models themselves, but
 // not what entities wear and hold
@@ -254,6 +254,7 @@ function animateGlint (millis) {
 // (`overlay`: it reddens when its entity is hurt)
 function layerMaterial (version, renderType, cull, texture, tint, owned, overlay = false) {
   if (GLINTS[renderType]) return glintMaterial(version, renderType, owned)
+  if (renderType === 'energy_swirl') return swirlMaterial(version, texture, owned)
   const bright = /^eyes|emissive/.test(renderType)
   const blended = /translucent|^eyes|banner_pattern/.test(renderType)
   const options = {
@@ -290,6 +291,52 @@ function layerMaterial (version, renderType, cull, texture, tint, owned, overlay
   }, made)
   owned.push(material)
   return material
+}
+
+// The swirl of a charged creeper or a wither at half its health (EnergySwirlLayer, RenderPipelines.ENERGY_SWIRL):
+// its picture slid by the entity's age (swirlOffset), times a mid grey, unlit, added to what is behind it. A picture
+// of its own, its offset being its own.
+function swirlMaterial (version, texture, owned) {
+  const material = new THREE.MeshBasicMaterial({
+    color: 0x808080,
+    alphaTest: 0.1,
+    side: THREE.DoubleSide,
+    transparent: true,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    visible: false
+  })
+  material.userData.bright = true
+  material.userData.swirl = /wither/.test(String(texture)) ? 'wither' : 'creeper'
+  withTexture(texturePath(version, texture), map => {
+    const slid = map.clone()
+    slid.needsUpdate = true
+    slid.wrapS = slid.wrapT = THREE.RepeatWrapping
+    material.map = slid
+    material.visible = !material.userData.hidden
+    material.needsUpdate = true
+    owned.push({ dispose: () => slid.dispose() })
+  })
+  owned.push(material)
+  return material
+}
+
+// How far a swirl's picture has slid at an age (EnergySwirlLayer: across by CreeperPowerLayer's or
+// WitherArmorLayer's xOffset, down by a hundredth a tick), each within one picture
+function swirlOffset (kind, age) {
+  const across = kind === 'wither' ? Math.cos(age * 0.02) * 3 : age * 0.01
+  return [across % 1, (age * 0.01) % 1]
+}
+
+// Slide every swirl of an entity to its age
+function slideSwirls (mesh, age) {
+  mesh.traverse((part) => {
+    const kind = part.material?.userData.swirl
+    if (!kind || !part.material.map) return
+    const [u, v] = swirlOffset(kind, age)
+    part.material.map.offset.set(u, v)
+  })
 }
 
 // A player head's layers in a skin (a path or an address; none: as they are)
@@ -913,6 +960,8 @@ module.exports = {
   gameData,
   gameEntity,
   gamePartCubes,
+  slideSwirls,
+  swirlOffset,
   gameModelFar,
   gameBlockNames,
   faceGameModel,

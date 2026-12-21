@@ -139,6 +139,9 @@ export function modelSpecs(): ModelSpec[] {
   for (const type of ["piglin", "piglin_brute"]) {
     specs.push({ key: `${type}#aggressive#melee`, type: `minecraft:${type}`, nbt: holding("golden_sword"), aggressive: true });
   }
+  // (with their swirls: a charged creeper, a wither at half its health or less, EnergySwirlLayer)
+  add("creeper#charged", "creeper", "{powered:1b}");
+  add("wither#armor", "wither", "{Health:100f}");
   add("piglin#charged", "piglin", '{equipment:{mainhand:{id:"minecraft:crossbow",count:1,components:{"minecraft:charged_projectiles":[{id:"minecraft:arrow",count:1}]}}}}');
   add("pillager#crossbow", "pillager", holding("crossbow"));
   return specs;

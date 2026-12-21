@@ -391,6 +391,9 @@ Minecraft 26.1.2 (the class, shader or data file is named in the code):
   drifting with the game time in its own colour; a portal's top and bottom, a gateway's faces not against a whole
   block. (The beam a new gateway sends up in its first ten seconds, and after it sends something through, is not
   drawn.)
+- **Energy swirls** over charged creepers and withers at half their health or less (`EnergySwirlLayer`), sliding
+  with their age, unlit and added to what is behind; a wither's side heads turned as the client turns them (towards
+  their targets, else the body, from where they first were), its ribcage and tail swinging with its age.
 - **End crystals** bob and spin by their own clock (`EndCrystalModel`), without their base where they have none,
   and draw their beam to the block they aim at (`EnderDragonRenderer.submitCrystalBeams`).
 - **Arrows and bee stingers stuck in players** (`StuckInBodyLayer`): as many as their metadata counts, each in a

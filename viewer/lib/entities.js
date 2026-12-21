@@ -10,7 +10,7 @@ const { dispose3 } = require('./dispose')
 const { javaRandom } = require('./blockRandom')
 const { FishingLine, handPosition } = require('./fishing')
 const { loadTexture } = globalThis.isElectron ? require('./utils.electron.js') : require('./utils')
-const { gameData, buildLayers, gameEntity, gamePartCubes, hasGameModel, gameModelFar, gameModelBox, variantNames, gameEntityMesh, poseGameModel, showSkinParts, hangCape, flapCape, rotateGameModelPart, faceGameModel, REST_AGE, withTexture, texturePath, saddle, wearOnBody } = require('./gameModels')
+const { gameData, buildLayers, gameEntity, gamePartCubes, slideSwirls, hasGameModel, gameModelFar, gameModelBox, variantNames, gameEntityMesh, poseGameModel, showSkinParts, hangCape, flapCape, rotateGameModelPart, faceGameModel, REST_AGE, withTexture, texturePath, saddle, wearOnBody } = require('./gameModels')
 const { flameMesh, faceFlames } = require('./entity/flame')
 const { leashMesh, placeLeash, turnedOffset } = require('./entity/leash')
 const { wearArmour, holdItems, thrustSpear, kineticOf, swingOf, undress, itemName, glints, lookOf, heldItemKey } = require('./wearing')
@@ -72,6 +72,11 @@ function gameModelKey (name, meta = {}, equipment) {
     // TropicalFish.packVariant: the shape in the low byte, the pattern in the next (its colours above them:
     // tropicalFishColours)
     looks.push(`#${meta.type_variant & 255}#${(meta.type_variant >> 8) & 255}`)
+  } else if (name === 'creeper' && meta.is_powered) {
+    looks.push('#charged')
+  } else if (name === 'wither' && typeof meta.health === 'number' && meta.health <= 150) {
+    // (WitherBoss.isPowered: at half its health of 300, or less)
+    looks.push('#armor')
   } else if (name === 'armor_stand' && typeof meta.client_flags === 'number') {
     // ArmorStand: 1 small, 4 arms, 8 no base plate
     const flags = meta.client_flags
@@ -584,6 +589,30 @@ function mapTexture (colors, texture) {
   return made
 }
 
+// WitherBossModel.setupAnim: a wither's ribcage and tail swing with its age
+function swingWither (mesh, age) {
+  const anim = Math.cos(age * 0.1)
+  const ribcage = (0.065 + 0.05 * anim) * Math.PI
+  for (const group of mesh.gameModel.parts.ribcage ?? []) group.rotation.x = ribcage
+  for (const group of mesh.gameModel.parts.tail ?? []) {
+    group.position.set(-2 / 16, (6.9 + Math.cos(ribcage) * 10) / 16, (-0.5 + Math.sin(ribcage) * 10) / 16)
+    group.rotation.x = (0.265 + 0.1 * anim) * Math.PI
+  }
+}
+
+// WitherBoss.rotlerp: from one angle towards another by at most `max` degrees
+function rotlerp (from, to, max) {
+  const diff = ((((to - from) % 360) + 540) % 360) - 180
+  return from + Math.max(-max, Math.min(max, diff))
+}
+
+// Whether a model has a swirl over it (EnergySwirlLayer)
+function hasSwirl (mesh) {
+  let found = false
+  mesh.traverse((part) => { if (part.material?.userData.swirl) found = true })
+  return found
+}
+
 // PlayerModel.bodyParts, in its order
 const BODY_PARTS = ['head', 'body', 'left_arm', 'right_arm', 'left_leg', 'right_leg']
 
@@ -830,6 +859,10 @@ function poseLiving (mesh, moment) {
       Object.assign(state, { rightKinetic: kineticOf(rightHand), leftKinetic: kineticOf(leftHand) })
     }
     poseGameModel(mesh, state)
+    // (a swirl slides by the entity's age: EnergySwirlLayer)
+    mesh.hasSwirls ??= hasSwirl(mesh)
+    if (mesh.hasSwirls) slideSwirls(mesh, moment.age)
+    if (mesh.entityName === 'wither') swingWither(mesh, moment.age)
     // (EndermanModel.setupAnim: an enderman carrying a block holds its arms out under it)
     if (mesh.carried?.state && mesh.entityName === 'enderman') {
       rotateGameModelPart(mesh, 'right_arm', [-0.5 / DEGREE, 0, 0.05 / DEGREE])
@@ -1197,6 +1230,7 @@ class Entities {
     if (ticks === 0) return
     for (const [id, mesh] of Object.entries(this.entities)) {
       if (mesh.living) this.animateLiving(mesh, this.known[id], ticks)
+      if (mesh.entityName === 'wither' && mesh.gameModel) this.turnWitherHeads(mesh, this.known[id], this.ticking?.frozen ? 0 : ticks)
       if (mesh.item) animateItem(mesh, ticks, this.stillItems)
     }
     // The sky flashes for two ticks after any bolt flashes (ClientLevel.tick counts skyFlashTime down, then a
@@ -1359,6 +1393,32 @@ class Entities {
   }
 
   // Do away with an entity's mesh and what goes with it
+  // A wither's side heads (WitherBoss.aiStep, as the client turns them): each by a yaw of its own, from 0 when it
+  // first comes, turned each tick towards its target (target_b, target_c) by up to 10 degrees, its pitch by up to 40,
+  // or with no target towards the body; none while the world is frozen. WitherBossModel: each turned by its yaw less
+  // the body's.
+  turnWitherHeads (mesh, record, ticks) {
+    const heads = mesh.witherHeads ??= { yaw: [0, 0], pitch: [0, 0], partial: 0 }
+    const bodyYaw = (Math.PI - mesh.rotation.y) * 180 / Math.PI
+    heads.partial += ticks
+    for (; heads.partial >= 1; heads.partial--) {
+      for (let i = 0; i < 2; i++) {
+        const target = this.entities[record?.meta?.[i === 0 ? 'target_b' : 'target_c']]
+        if (target) {
+          // (WitherBoss.getHeadX, getHeadY, getHeadZ for head i + 1, and where the target's eyes are)
+          const side = (bodyYaw + 180 * i) * Math.PI / 180
+          const xd = target.position.x - (mesh.position.x + Math.cos(side) * 1.3)
+          const yd = target.position.y + (gameEntity(target.modelKey)?.eye ?? 0) - (mesh.position.y + 2.2)
+          const zd = target.position.z - (mesh.position.z + Math.sin(side) * 1.3)
+          heads.pitch[i] = rotlerp(heads.pitch[i], -Math.atan2(yd, Math.sqrt(xd * xd + zd * zd)) * 180 / Math.PI, 40)
+          heads.yaw[i] = rotlerp(heads.yaw[i], Math.atan2(zd, xd) * 180 / Math.PI - 90, 10)
+        } else heads.yaw[i] = rotlerp(heads.yaw[i], bodyYaw, 10)
+      }
+    }
+    rotateGameModelPart(mesh, 'right_head', [heads.pitch[0], heads.yaw[0] - bodyYaw, 0])
+    rotateGameModelPart(mesh, 'left_head', [heads.pitch[1], heads.yaw[1] - bodyYaw, 0])
+  }
+
   // A bobber's line to the hand its owner fishes with (FishingHookRenderer); a bobber with no player to hold it is not
   // drawn (FishingHookRenderer.shouldRender)
   fishLine (mesh, record) {

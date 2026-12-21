@@ -305,3 +305,12 @@ describe('banner patterns as worlds kept them before 1.20.5', () => {
     expect(bannerPatterns({})).toEqual([])
   })
 })
+
+describe("a swirl's slide (EnergySwirlLayer)", () => {
+  test("a creeper's across by a hundredth a tick, a wither's back and forth; both down by a hundredth, within a picture", () => {
+    expect(gameModels.swirlOffset('creeper', 150).map((n) => Math.round(n * 1e6) / 1e6)).toEqual([0.5, 0.5])
+    const [across, down] = gameModels.swirlOffset('wither', 50)
+    expect(across).toBeCloseTo(Math.cos(1) * 3 % 1, 6)
+    expect(down).toBeCloseTo(0.5, 6)
+  })
+})
