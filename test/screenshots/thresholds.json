@@ -2,28 +2,28 @@
   "about": "Pass limits for the viewer's screenshot tests: the worst game-against-game calibration pair (a half-pixel turn of the camera) times the margin. Written by `cli.ts calibrate`.",
   "margin": 1.5,
   "floor": {
-    "pairs": 68,
+    "pairs": 116,
     "meanDeltaE": {
-      "median": 0.5317234463894015,
+      "median": 0.5265850629616114,
       "max": 1.1113091548513492
     },
     "badFraction": {
-      "median": 0.0018532986111111111,
+      "median": 0.002165798611111111,
       "max": 0.01564670138888889
     },
     "worstPatch": {
-      "median": 0.043333333333333335,
-      "max": 0.13
+      "median": 0.044444444444444446,
+      "max": 0.1322222222222222
     },
     "ssim": {
-      "median": 0.9652384974974665,
+      "median": 0.9647950841485404,
       "min": 0.9264965535449137
     }
   },
   "thresholds": {
     "meanDeltaE": 1.67,
     "badFraction": 0.0235,
-    "worstPatch": 0.195,
+    "worstPatch": 0.198,
     "ssim": 0.89
   }
 }

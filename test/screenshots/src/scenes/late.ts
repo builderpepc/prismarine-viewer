@@ -20,4 +20,28 @@ const ghostHolders: Scene = {
   },
 };
 
-export const LATE_SCENES: Scene[] = [ghostHolders];
+/**
+ * Items behind and under what is blended: dropped and framed behind stained glass and ice, and under water. What is
+ * cut out or solid is drawn before the glass and the water, which lie over it; a blended item after them.
+ */
+const behindGlass: Scene = {
+  name: "items-behind-glass",
+  tags: ["entities", "objects", "translucent"],
+  build(builder) {
+    builder.fill([-7, -1, -5], [6, -1, 5], "smooth_stone");
+    builder.fill([-6, 0, 3], [5, 2, 3], "oak_planks");
+    builder.fill([-6, 0, 0], [-1, 2, 0], "light_blue_stained_glass");
+    builder.fill([0, 0, 0], [1, 2, 0], "ice");
+    builder.fill([2, 0, 0], [5, 2, 0], "water");
+    builder.fill([2, -1, -1], [5, 2, -1], "glass");
+    const items = ["diamond_sword", "apple", "red_stained_glass", "honey_block", "oak_sapling", "iron_block", "slime_ball", "torch", "compass", "cod", "lantern", "bow"];
+    items.forEach((item, index) => {
+      builder.summonRaw("item", [-5.5 + index, 0, 1.5], `{Item:{id:"minecraft:${item}",count:1},Age:-32768,PickupDelay:32767,NoGravity:1b,Motion:[0d,0d,0d]}`);
+      builder.summonRaw("item_frame", [-6 + index, 1, 2], `{Facing:2b,Fixed:1b,Invulnerable:1b,Item:{id:"minecraft:${item}",count:1}}`);
+    });
+    builder.view("front", [-0.5, 1.6, -4], [-0.5, 0.8, 2]);
+    builder.view("water", [3.5, 1.2, -3.2], [3.5, 0.6, 2]);
+  },
+};
+
+export const LATE_SCENES: Scene[] = [ghostHolders, behindGlass];
