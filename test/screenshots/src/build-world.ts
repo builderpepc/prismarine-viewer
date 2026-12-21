@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { WORK, WORLD_DIR } from "./paths.js";
-import { inDimension, SCENE_REACH, type Dimension } from "./scene.js";
+import { inDimension, SCENE_REACH, type Dimension, type MapBannerMark } from "./scene.js";
 import { buildScene, SCENES } from "./scenes/index.js";
 import { isCommandError, openSession, saveWorld, SCENES_SEED, sleep, type Session } from "./session.js";
 import { STILL_WORLD_RULES } from "./stage.js";
@@ -26,8 +26,8 @@ export function scenesHash(): string {
     const builder = buildScene(index);
     hash.update(builder.commands.join("\n"));
     // (and the maps written into it)
-    for (const [id, colors] of builder.maps) {
-      hash.update(`map ${id}`);
+    for (const [id, { colors, banners }] of builder.maps) {
+      hash.update(`map ${id} ${JSON.stringify(banners)}`);
       hash.update(colors);
     }
   });
@@ -83,15 +83,23 @@ async function loadScene(session: Session, origin: readonly [number, number, num
  * data/minecraft/maps/<id>.dat): locked, at the world's origin, tracking nothing (no markers), with the world's
  * data version.
  */
-function writeMaps(world: string, maps: Map<number, Uint8Array>): void {
+function writeMaps(world: string, maps: Map<number, { colors: Uint8Array; banners: MapBannerMark[] }>): void {
   if (maps.size === 0) {
     return;
   }
   const version = dataVersion(join(world, "data", "minecraft", "weather.dat"));
   const directory = join(world, "data", "minecraft", "maps");
   mkdirSync(directory, { recursive: true });
-  for (const [id, colors] of maps) {
+  for (const [id, { colors, banners }] of maps) {
+    // (MapBanner.CODEC: its place, colour and name, a component as a string of its text)
+    const bannerList = banners.map((banner) => Buffer.concat([
+      nbtNamed(11, "pos", Buffer.concat([int32(3), int32(banner.x), int32(64), int32(banner.z)])),
+      nbtString(8, "color", banner.color),
+      ...(banner.name === undefined ? [] : [nbtString(8, "name", banner.name)]),
+      Buffer.from([0]),
+    ]));
     const data = Buffer.concat([
+      nbtNamed(9, "banners", Buffer.concat([Buffer.from([10]), int32(bannerList.length), ...bannerList])),
       nbtString(8, "dimension", "minecraft:overworld"),
       nbtInt("xCenter", 0),
       nbtInt("zCenter", 0),
@@ -146,7 +154,7 @@ export async function buildWorld(): Promise<void> {
     await session.command("tick freeze");
     await session.command("time set 6000");
     await session.command("weather clear");
-    const maps = new Map<number, Uint8Array>();
+    const maps = new Map<number, { colors: Uint8Array; banners: MapBannerMark[] }>();
     for (let index = 0; index < SCENES.length; index++) {
       const builder = buildScene(index);
       for (const [id, colors] of builder.maps) {

@@ -1,7 +1,7 @@
 const THREE = require('three')
 const { boltGeometry, boltMaterial, Bolt } = require('./lightning')
 const { displayOrientation, displayTransformation, brightnessOverride, blockModelMesh, textDisplayMesh, ITEM_DISPLAYS } = require('./display')
-const { loadFont } = require('./gameFont')
+const { loadFont, layoutText } = require('./gameFont')
 const TWEEN = require('@tweenjs/tween.js')
 
 const Entity = require('./entity/Entity')
@@ -17,7 +17,7 @@ const { leashMesh, placeLeash, turnedOffset } = require('./entity/leash')
 const { wearArmour, holdItems, thrustSpear, kineticOf, swingOf, undress, itemName, glints, lookOf, heldItemKey } = require('./wearing')
 const { humanoidPose, armPoses } = require('./humanoid')
 const { Living, fallen } = require('./living')
-const { NameTag, tagHeight, tagKey } = require('./nameTag')
+const { NameTag, tagHeight, tagKey, quadsMesh, glyphCorners } = require('./nameTag')
 const { hurtOverlay } = require('./shading')
 
 const unknownTypes = new Set()
@@ -260,8 +260,14 @@ function applyLook (mesh, entity) {
       // (a glow frame's map at block light 13: ItemFrameRenderer.getLightCoords; setLight)
       if (entity.name === 'glow_item_frame') material.userData.glowFrame = true
       inner.add(new THREE.Mesh(MAP_QUAD, material))
+      // (and the markers a frame shows: MapRenderer.render)
+      const markers = mapMarkers(map.icons, entity.version, entity.name === 'glow_item_frame')
+      inner.add(markers)
       holder.add(inner)
-      holder.dispose = () => material.dispose()
+      holder.dispose = () => {
+        material.dispose()
+        markers.dispose()
+      }
       mesh.children[0].add(holder)
       mesh.framedItem = holder
     } else if (entity.frameItem) {
@@ -569,6 +575,89 @@ const MAP_QUAD = (() => {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   return geometry
 })()
+
+// Where a point of a map, in its pixels (0 to 128, z towards the viewer the less it is), is in a frame's map square
+// (as MAP_QUAD: turned half round, a block across, the map's back a pixel behind)
+const mapPoint = (x, y, z) => [-(x - 64) / 128, -(y - 64) / 128, (z - 1) / 128]
+
+// The markers of a map in a frame (MapRenderer.render with showOnlyFrame: those of a kind a frame shows), each a square
+// of its kind's picture, four pixels of the map across, where it is on the map and turned by its rotation (sixteenths of
+// a turn), a little before the map and each before the last
+function mapMarkers (icons, version, glow) {
+  const kinds = gameData()?.mapDecorations ?? []
+  const group = new THREE.Group()
+  const owned = []
+  let count = 0
+  for (const icon of icons ?? []) {
+    const kind = kinds[icon.type]
+    if (!kind?.frame) continue
+    const pose = new THREE.Matrix4().makeTranslation(icon.x / 2 + 64, icon.z / 2 + 64, -0.02)
+      .multiply(new THREE.Matrix4().makeRotationZ((icon.rotation ?? 0) * 2 * Math.PI / 16))
+      .multiply(new THREE.Matrix4().makeScale(4, 4, 3))
+      .multiply(new THREE.Matrix4().makeTranslation(-0.125, 0.125, 0))
+    const z = count * -0.001
+    const corners = [[-1, 1, 0, 0], [1, 1, 1, 0], [1, -1, 1, 1], [-1, -1, 0, 1]]
+    const position = []
+    const uv = []
+    for (const index of [0, 1, 2, 0, 2, 3]) {
+      const [x, y, u, v] = corners[index]
+      const at = new THREE.Vector3(x, y, z).applyMatrix4(pose)
+      position.push(...mapPoint(at.x, at.y, at.z))
+      uv.push(u, v)
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    const material = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.1, side: THREE.DoubleSide, visible: false })
+    if (glow) material.userData.glowFrame = true
+    loadTexture(`textures/${version}/map/decorations/${kind.asset}.png`, (texture) => {
+      const map = texture.clone()
+      map.needsUpdate = true
+      map.flipY = false
+      map.magFilter = map.minFilter = THREE.NearestFilter
+      material.map = map
+      material.visible = true
+      material.needsUpdate = true
+      owned.push(map)
+    })
+    owned.push(geometry, material)
+    group.add(new THREE.Mesh(geometry, material))
+    if (icon.name?.length > 0) markerName(group, owned, icon, version, glow)
+    count++
+  }
+  group.dispose = () => { for (const thing of owned) thing.dispose() }
+  return group
+}
+
+// A marker's name below it on a map (MapRenderer.render): white in the game's font on a half-dark ground, shrunk to
+// at most 25 pixels of the map across (and two thirds at most), centred, in front of the markers; once the font is in
+const MARKER_NAME_GROUND = 0x80000000 | 0
+function markerName (group, owned, icon, version, glow) {
+  loadFont(version, (font) => {
+    const line = layoutText(icon.name, font)
+    const scale = Math.min(Math.max(25 / Math.max(line.width, 1), 0), 6 / 9)
+    const left = icon.x / 2 + 64 - line.width * scale / 2
+    const top = icon.z / 2 + 64 + 4
+    // (translate, scale by (scale, scale, -1), translate by 0.1 towards the back: Font's place in the map's pixels)
+    const place = (corner) => {
+      const [x, y, z, u, v] = corner
+      return [...mapPoint(left + x * scale, top + y * scale, -0.025 - (0.1 + z)), u, v]
+    }
+    const quads = (list) => list.map((quad) => ({ ...quad, corners: quad.corners.map(place) }))
+    const ground = quadsMesh(quads([{ corners: [[-1, 9, 0, 0, 0], [line.width, 9, 0, 0, 0], [line.width, -1, 0, 0, 0], [-1, -1, 0, 0, 0]], color: 0, alpha: ((MARKER_NAME_GROUND >>> 24) & 255) / 255 }]), null, false, 0)
+    const bySheet = new Map()
+    for (const placed of line.glyphs) {
+      if (!bySheet.has(placed.glyph.sheet)) bySheet.set(placed.glyph.sheet, [])
+      bySheet.get(placed.glyph.sheet).push({ corners: glyphCorners(placed, 0, 0, 0.01), color: placed.color ?? 0xffffff, alpha: 1 })
+    }
+    for (const mesh of [ground, ...[...bySheet].map(([sheet, list]) => quadsMesh(quads(list), font.sheets[sheet], false, 1))]) {
+      mesh.material.userData.tint = [1, 1, 1]
+      if (glow) mesh.material.userData.glowFrame = true
+      owned.push(mesh.geometry, mesh.material)
+      group.add(mesh)
+    }
+  })
+}
 
 // A map's picture from its colour bytes (MapTextureManager: MapColor.getColorFromPackedId, by the models file's
 // mapColours), into `texture` where it has one already
@@ -1492,11 +1581,20 @@ class Entities {
   }
 
   // A map's colours, as the server has sent them (rememberMaps): its picture, and the frames that hold it drawn anew
-  setMap (id, colors) {
+  setMap (id, colors, icons = []) {
     const known = this.maps.get(id)
     if (!gameData()?.mapColours) return
-    this.maps.set(id, { colors, texture: mapTexture(colors, known?.texture) })
-    if (known) return
+    this.maps.set(id, { colors, icons, texture: mapTexture(colors, known?.texture) })
+    // (its frames drawn anew where it is new or its markers changed)
+    if (known && JSON.stringify(known.icons) === JSON.stringify(icons)) return
+    if (known) {
+      for (const [entityId, record] of Object.entries(this.known)) {
+        if (record.frameItem !== 'filled_map' || record.frameLook?.map !== id || !this.entities[entityId]) continue
+        this.entities[entityId].framed = null
+        this.update({ id: Number(entityId), frameItem: record.frameItem, frameGlint: record.frameGlint, frameLook: record.frameLook })
+      }
+      return
+    }
     for (const [entityId, record] of Object.entries(this.known)) {
       if (record.frameItem === 'filled_map' && record.frameLook?.map === id) this.update({ id: Number(entityId) })
     }

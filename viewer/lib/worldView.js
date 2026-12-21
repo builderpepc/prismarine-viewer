@@ -185,6 +185,11 @@ function rememberMaps (bot, packet) {
     let colors = maps.get(id)
     if (!colors) maps.set(id, colors = new Uint8Array(128 * 128))
     const columns = packet.columns ?? 0
+    // (its markers, where the packet has them: [{ type, x, z, rotation, name }], name as runs of text; none told,
+    // as they were)
+    if (Array.isArray(packet.icons)) {
+      (bot.viewerMapIcons ??= new Map()).set(id, packet.icons.map((icon) => ({ type: icon.type, x: icon.x, z: icon.z, rotation: icon.direction, ...(icon.displayName ? { name: componentRuns(icon.displayName) } : {}) })))
+    }
     // (MapItemSavedData.MapPatch.applyToMap)
     if (columns > 0 && packet.data) {
       for (let x = 0; x < columns; x++) {
@@ -748,7 +753,7 @@ class WorldView extends EventEmitter {
         map: (packet) => {
           const id = (bot.viewerMapsWatched ? packet.itemDamage ?? packet.mapId : rememberMaps(bot, packet))
           const colors = bot.viewerMaps?.get(id)
-          if (colors) worldView.emitter.emit('map', { id, colors: Array.from(colors) })
+          if (colors) worldView.emitter.emit('map', { id, colors: Array.from(colors), icons: bot.viewerMapIcons?.get(id) ?? [] })
         },
         login: (packet) => worldView.seedFrom(bot, packet),
         respawn: (packet) => worldView.seedFrom(bot, packet)
@@ -762,7 +767,7 @@ class WorldView extends EventEmitter {
     if (seed !== undefined) this.emitter.emit('biomeSeed', { hashedSeed: String(seed) })
     if (typeof bot.viewerSeaLevel === 'number') this.emitter.emit('seaLevel', { seaLevel: bot.viewerSeaLevel })
     if (bot.viewerTicking) this.emitter.emit('tickingState', bot.viewerTicking)
-    for (const [id, colors] of bot.viewerMaps ?? []) this.emitter.emit('map', { id, colors: Array.from(colors) })
+    for (const [id, colors] of bot.viewerMaps ?? []) this.emitter.emit('map', { id, colors: Array.from(colors), icons: bot.viewerMapIcons?.get(id) ?? [] })
 
     for (const id in bot.entities) {
       const e = bot.entities[id]

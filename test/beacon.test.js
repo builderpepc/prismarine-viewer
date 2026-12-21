@@ -51,3 +51,23 @@ describe("a beacon's beam (BeaconBlockEntity, BeaconRenderer)", () => {
     expect(Math.min(...solid.uv.filter((_, i) => i % 2 === 1))).toBeCloseTo(-1 + 0, 6)
   })
 })
+
+describe("a new end gateway's beam (TheEndGatewayRenderer)", () => {
+  const { gatewayBeamTriangles } = require('../viewer/lib/beacon')
+  test('up and down from it as far as the sine of how far through its first 200 ticks it is, then none', () => {
+    const { solid } = gatewayBeamTriangles(100, 319, 0)
+    const heights = solid.position.filter((_, i) => i % 3 === 1)
+    expect([Math.min(...heights), Math.max(...heights)]).toEqual([-319, 319])
+    expect(gatewayBeamTriangles(200, 319, 0).solid.position.length).toBe(0)
+    const early = gatewayBeamTriangles(10, 319, 0).solid.position.filter((_, i) => i % 3 === 1)
+    expect(Math.max(...early)).toBe(Math.floor(Math.sin(10 / 200 * Math.PI) * 319))
+  })
+
+  test('purple, and at most 50 blocks, while it cools down after sending something through', () => {
+    const { solid } = gatewayBeamTriangles(1000, 319, 0, 20)
+    const heights = solid.position.filter((_, i) => i % 3 === 1)
+    expect(Math.max(...heights)).toBe(50)
+    expect(solid.color.slice(0, 3).map((n) => Math.round(n * 255))).toEqual([0x89, 0x32, 0xB8])
+    expect(gatewayBeamTriangles(1000, 319, 0, 0).solid.position.length).toBe(0)
+  })
+})

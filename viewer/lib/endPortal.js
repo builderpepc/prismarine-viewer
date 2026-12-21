@@ -161,6 +161,7 @@ class PortalSurface extends THREE.Mesh {
   dispose () {
     this.geometry.dispose()
     this.material.dispose()
+    this.beam?.dispose()
   }
 }
 

@@ -119,14 +119,22 @@ export function splitBox(from: Point, to: Point, limit: number = FILL_LIMIT): [P
   return boxes;
 }
 
+/** A banner a map marks (MapBanner): where it is in the world, about the map's middle at 0, 0, its colour and name. */
+export interface MapBannerMark {
+  x: number;
+  z: number;
+  color: string;
+  name?: string;
+}
+
 /** Collects one scene's commands and views. Coordinates are relative to the scene's origin. */
 export class SceneBuilder {
   readonly commands: string[] = [];
   readonly views: View[] = [];
   /** Where every entity the scene summons stands (world coordinates). */
   readonly entities: Point[] = [];
-  /** Maps the scene's frames hold, written into the saved world (no command makes one): id -> 128 by 128 colour bytes. */
-  readonly maps = new Map<number, Uint8Array>();
+  /** Maps the scene's frames hold, written into the saved world (no command makes one): id -> its colour bytes and banners. */
+  readonly maps = new Map<number, { colors: Uint8Array; banners: MapBannerMark[] }>();
 
   constructor(
     readonly scene: Scene,
@@ -134,8 +142,8 @@ export class SceneBuilder {
   ) {}
 
   /** A map, by its colour bytes (row by row, MapColor's id times four plus its brightness), for a `filled_map` of that id. */
-  map(id: number, colors: Uint8Array): void {
-    this.maps.set(id, colors);
+  map(id: number, colors: Uint8Array, banners: MapBannerMark[] = []): void {
+    this.maps.set(id, { colors, banners });
   }
 
   /** A relative point in world coordinates. */

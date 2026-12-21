@@ -273,10 +273,11 @@ function layerMaterial (version, renderType, cull, texture, tint, owned, overlay
     material.depthWrite = false
   }
   if (/z_offset/.test(renderType)) {
-    // (LayeringTransform.VIEW_OFFSET_Z_LAYERING: drawn a little towards the camera, over the wall it hangs on)
-    material.polygonOffset = true
-    material.polygonOffsetFactor = -1
-    material.polygonOffsetUnits = -10
+    // (LayeringTransform.VIEW_OFFSET_Z_LAYERING: drawn a 4096th nearer the camera, over the wall it hangs on;
+    // VIEW_OFFSET_Z_LAYERING_FORWARD, an item frame's, a 4096th farther, behind what it holds: ProjectionType
+    // PERSPECTIVE's applyLayeringTransform, a bias of 1 or -1; shading.js MC_VIEW_SCALE)
+    const away = /z_offset_forward/.test(renderType)
+    material.defines = { ...material.defines, MC_VIEW_SCALE: (away ? 1 + 1 / 4096 : 1 - 1 / 4096).toFixed(10) }
   }
   // What light there is where the entity stands multiplies this (Entities.setLight)
   const rgb = tint === undefined ? [1, 1, 1] : [(tint >> 16 & 255) / 255, (tint >> 8 & 255) / 255, (tint & 255) / 255]

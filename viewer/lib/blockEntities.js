@@ -7,12 +7,12 @@ const { blockAnimation, otherHalf } = require('./blockAnimations')
 const { signTextGroup, showOutlines, disposeSignText, isSign } = require('./signText')
 const { plain } = require('./plainNbt')
 const { getItemMesh } = require('./entity/Item')
-const { BeaconBeam } = require('./beacon')
+const { BeaconBeam, gatewayBeamTriangles } = require('./beacon')
 const { PortalSurface, FACES } = require('./endPortal')
 
 // The blocks whose look depends on what their block entity holds: signs (their text), banners (their patterns),
 // campfires (what cooks on them), players' heads (whose skin)
-const holdsData = (name) => /(sign|banner|campfire|^player_head|^player_wall_head)$/.test(name)
+const holdsData = (name) => /(sign|banner|campfire|^player_head|^player_wall_head|^end_gateway)$/.test(name)
 
 // Direction.from2DDataValue's order, and each one's Direction.toYRot (degrees)
 const HORIZONTAL = ['south', 'west', 'north', 'east']
@@ -69,6 +69,9 @@ for (const wood of SIGN_WOODS) {
   BLOCK_ENTITY_NAMES.add(`${wood}_sign`)
   BLOCK_ENTITY_NAMES.add(`${wood}_wall_sign`)
 }
+
+// An NBT long as a number ([high, low] as prismarine-nbt gives it, or a bigint)
+const nbtLong = (value) => Array.isArray(value) ? value[0] * 4294967296 + (value[1] >>> 0) : Number(value)
 
 // The block beside another across each of its faces
 const FACE_STEPS = { down: [0, -1, 0], up: [0, 1, 0], north: [0, 0, -1], south: [0, 0, 1], west: [-1, 0, 0], east: [1, 0, 0] }
@@ -318,6 +321,11 @@ class BlockEntities {
       surface.blockName = blockName
       surface.portalSurface = surface
       surface.lightAt = { x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 }
+      // (a gateway's beam while it is new: TheEndGatewayRenderer)
+      if (blockName === 'end_gateway') {
+        surface.beam = new BeaconBeam(this.version, 'entity/end_portal/end_gateway_beam.png')
+        surface.add(surface.beam)
+      }
       this._add(pos, posKey, surface)
       return
     }
@@ -431,6 +439,9 @@ class BlockEntities {
   // Something happened to a block (the server's block event: an action and its number): a chest is opened,
   // a bell is rung
   act (pos, action, param) {
+    // (a gateway that has sent something through cools down for 40 ticks: TheEndGatewayBlockEntity.triggerEvent 1)
+    const gateway = this.meshes[`${pos.x},${pos.y},${pos.z}`]
+    if (gateway?.blockName === 'end_gateway' && action === 1) gateway.cooledFrom = this.gameTime + (this.still ? 0 : (performance.now() - this.toldAt) / 50)
     const moved = this.clocks.get(`${pos.x},${pos.y},${pos.z}`)
     if (!moved) return
     moved.clock.act(action, param)
@@ -505,13 +516,21 @@ class BlockEntities {
 
   // Draw end portals' and gateways' surfaces at the world's age; a gateway shows each face not against a whole
   // block (`shapesAt(x, y, z)`: World.shapesAt's answer, null while not known)
-  showPortals (shapesAt) {
-    const age = this.still ? this.gameTime : this.gameTime + (performance.now() - this.toldAt) / 50
-    for (const group of Object.values(this.meshes)) {
+  // `maxY`: the dimension's highest block (Level.getMaxY), which a new gateway's beam reaches
+  showPortals (shapesAt, maxY = 319) {
+    const elapsed = this.still ? 0 : (performance.now() - this.toldAt) / 50
+    const age = this.gameTime + elapsed
+    const whole = Math.floor(age)
+    const time = (((whole % 40) + 40) % 40) + (age - whole)
+    for (const [posKey, group] of Object.entries(this.meshes)) {
       const surface = group.portalSurface
       if (!surface) continue
       surface.setGameTime(age)
       if (surface.portal) continue
+      // (its own age, as its data had it, and the ticks since: TheEndGatewayBlockEntity.age, counted on the client)
+      const told = nbtLong(plain(this.blockData.get(posKey))?.Age ?? 200)
+      const cooldown = group.cooledFrom === undefined ? 0 : 40 - (age - group.cooledFrom)
+      surface.beam?.showTriangles(gatewayBeamTriangles(told + elapsed, maxY, time, cooldown))
       const { x, y, z } = group.position
       surface.showFaces(FACES.filter((face) => {
         const [dx, dy, dz] = FACE_STEPS[face]

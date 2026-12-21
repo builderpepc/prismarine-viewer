@@ -57,12 +57,23 @@ function installShading (THREE) {
   fogUniforms.mcLight1.value = new THREE.Vector3(...LIGHT_1)
 
   THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying vec2 vMcFog;\n#endif'
+  // LayeringTransform.VIEW_OFFSET_Z_LAYERING(_FORWARD): what is so drawn a 4096th nearer the camera, or farther, its
+  // place in view space scaled (ProjectionType.PERSPECTIVE's applyLayeringTransform); MC_VIEW_SCALE, where defined
+  if (!THREE.ShaderChunk.project_vertex.includes('MC_VIEW_SCALE')) {
+    THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace('gl_Position = projectionMatrix * mvPosition;',
+      '#ifdef MC_VIEW_SCALE\n\tmvPosition.xyz *= MC_VIEW_SCALE;\n#endif\ngl_Position = projectionMatrix * mvPosition;')
+  }
   // view space back to world axes (the camera only rotates and moves): v * mat3(viewMatrix) is the
   // transpose of the view rotation applied to v
+  // (MC_FOG_DEPTH: by how far in front of the camera, for both ramps, as rendertype_beacon_beam.fsh fogs a beam)
   THREE.ShaderChunk.fog_vertex = [
     '#ifdef USE_FOG',
+    '#ifdef MC_FOG_DEPTH',
+    '\tvMcFog = vec2( -mvPosition.z );',
+    '#else',
     '\tvec3 mcFogRelative = mvPosition.xyz * mat3( viewMatrix );',
     '\tvMcFog = vec2( length( mvPosition.xyz ), max( length( mcFogRelative.xz ), abs( mcFogRelative.y ) ) );',
+    '#endif',
     '#endif'
   ].join('\n')
   THREE.ShaderChunk.fog_pars_fragment = [

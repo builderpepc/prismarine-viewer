@@ -240,6 +240,17 @@ public final class ModelDumper {
                 mapColours.add(net.minecraft.world.level.material.MapColor.getColorFromPackedId(packed));
             }
             file.add("mapColours", mapColours);
+            // The kinds of a map's markers, by their number in the registry (what the map packet sends):
+            // [{ name, asset, frame }], `frame` whether one in an item frame shows it (MapDecorationType.showOnItemFrame)
+            JsonArray mapDecorations = new JsonArray();
+            for (net.minecraft.world.level.saveddata.maps.MapDecorationType type : BuiltInRegistries.MAP_DECORATION_TYPE) {
+                JsonObject kind = new JsonObject();
+                kind.addProperty("name", BuiltInRegistries.MAP_DECORATION_TYPE.getKey(type).getPath());
+                kind.addProperty("asset", type.assetId().getPath());
+                kind.addProperty("frame", type.showOnItemFrame());
+                mapDecorations.add(kind);
+            }
+            file.add("mapDecorations", mapDecorations);
             file.add("skulls", dumper.skulls());
             file.add("stuck", dumper.stuck());
             file.add("animations", animations());

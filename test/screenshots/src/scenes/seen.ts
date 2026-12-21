@@ -565,12 +565,15 @@ const portals: Scene = {
     builder.fill([3, 2, 2], [3, 2, 4], "bedrock");
     // (long since made: a gateway's first 200 ticks it sends a beam up, TheEndGatewayBlockEntity.isSpawning)
     builder.set([3, 3, 3], "end_gateway{Age:1000L}");
+    // (and a new one, half way through the 200 ticks it sends its beam up and down for: TheEndGatewayRenderer)
+    builder.set([6, 3, 3], "end_gateway{Age:100L}");
     builder.set([3, 3, 2], "bedrock");
     builder.set([3, 3, 4], "bedrock");
     builder.view("front", [0, 3.5, -5], [0, 0.5, 3]);
     builder.view("down", [-3, 4, 0.5], [-3, 0, 3]);
     builder.view("gateway", [5.5, 3.6, 1.2], [3.5, 3.5, 3.5]);
     builder.view("night", [0, 3.5, -5], [0, 0.5, 3], { time: 18000 });
+    builder.view("new-gateway", [6.5, 2, -3], [6.5, 6, 3.5]);
   },
 };
 
@@ -603,6 +606,13 @@ const maps: Scene = {
       }
     }
     builder.map(9002, shape);
+    // (a plain map with banners marked on it, turned every way they come: MapItemSavedData's banners)
+    builder.map(9003, new Uint8Array(128 * 128).fill((2 << 2) | 1), [
+      { x: 0, z: 0, color: "white", name: "Home" },
+      { x: -40, z: -30, color: "red", name: "A longer name than fits" },
+      { x: 30, z: 20, color: "blue" },
+      { x: 50, z: -50, color: "lime" },
+    ]);
     const frame = (kind: string, x: number, y: number, id: number, extra = ""): void => {
       builder.summonRaw(kind, [x, y, 2], `{Facing:2b,Fixed:1b,Invulnerable:1b,Item:{id:"minecraft:filled_map",count:1,components:{"minecraft:map_id":${id}}}${extra}}`);
     };
@@ -612,12 +622,14 @@ const maps: Scene = {
     frame("glow_item_frame", 1, 1, 9002, ",ItemRotation:3b");
     frame("item_frame", 3, 1, 9002, ",Invisible:1b");
     frame("item_frame", 5, 1, 9099);
+    frame("item_frame", 3, 2, 9003);
     // (an item in a glow frame, at full light; in a plain one beside it, at the place's)
     builder.summonRaw("glow_item_frame", [-1, 2, 2], '{Facing:2b,Fixed:1b,Invulnerable:1b,Item:{id:"minecraft:golden_apple",count:1}}');
     builder.summonRaw("item_frame", [1, 2, 2], '{Facing:2b,Fixed:1b,Invulnerable:1b,Item:{id:"minecraft:golden_apple",count:1}}');
     builder.view("front", [0, 1.6, -4], [0, 1.4, 3]);
     builder.view("palette", [-5, 1.5, 0.6], [-5, 1.5, 3]);
     builder.view("turned", [-2, 1.5, 0.3], [-2, 1.5, 3]);
+    builder.view("markers", [3, 2.5, 0.6], [3, 2.5, 3]);
     builder.view("night", [0, 1.6, -4], [0, 1.4, 3], { time: 18000 });
   },
 };

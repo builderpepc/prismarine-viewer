@@ -382,15 +382,17 @@ Minecraft 26.1.2 (the class, shader or data file is named in the code):
 - **Maps in item frames**: the map's picture from the colours the server sends (`MapColor.getColorFromPackedId`,
   as the models file has every colour), turned with the frame, in the larger frame the game puts about a map, a
   glow frame's at block light 13 (an item in one at full light, the frame itself never darker than block light 5); a
-  map the client has no data for is drawn as the item. (Markers are not drawn.)
+  map the client has no data for is drawn as the item; its markers that a frame shows (banners, structures), turned as
+  they come, with their names in the game's font below them (`MapRenderer.render`).
   The server sends a framed map's picture once, as the bot joins or first comes near it: to have it in a viewer
   started after the bot has joined, call `require('prismarine-viewer').rememberWorld(bot)` right after
   `mineflayer.createBot`.
 - **End portals and gateways** (`viewer/lib/endPortal.js`): their surfaces as `rendertype_end_portal` draws them,
   the end sky and fifteen (a gateway sixteen) layers of stars projected on the screen, each turned, scaled and
   drifting with the game time in its own colour; a portal's top and bottom, a gateway's faces not against a whole
-  block. (The beam a new gateway sends up in its first ten seconds, and after it sends something through, is not
-  drawn.)
+  block; a new gateway's magenta beam, up and down from it over its first ten seconds (`TheEndGatewayRenderer`: from
+  its age, as its data has it), and a purple one, at most 50 blocks, for two seconds after it sends something
+  through (its block event; not in the screenshot tests, the world being frozen).
 - **Energy swirls** over charged creepers and withers at half their health or less (`EnergySwirlLayer`), sliding
   with their age, unlit and added to what is behind, and a breeze's wind (`BreezeWindLayer`), sliding, blended over
   what is behind in the breeze's light, its idle animation playing (`viewer/lib/keyframes.js`: the game's keyframe
