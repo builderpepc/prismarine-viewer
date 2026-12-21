@@ -348,6 +348,11 @@ public final class ModelDumper {
         if (state instanceof net.minecraft.client.renderer.entity.state.GuardianRenderState guardian) {
             guardian.tailAnimation = 0;
         }
+        // (evoker fangs are drawn only once they bite, EvokerFangsRenderer: just begun, for their parts; the viewer
+        // poses them as the bite goes)
+        if (state instanceof net.minecraft.client.renderer.entity.state.EvokerFangsRenderState fangs) {
+            fangs.biteProgress = 0.0001F;
+        }
         List<Layer> rest = this.drawn(renderer, state);
         // What it holds is drawn apart, from the items' own entries (an entry that needs an item in hand to
         // take its pose, such as a skeleton drawing a bow, is dumped without the item).

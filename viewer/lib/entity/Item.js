@@ -347,6 +347,15 @@ function getItemMesh (itemName, version, fallback, display = 'ground', { dye, co
 function animateItem (mesh, ticks, still = false) {
   const item = mesh.item
   item.age += ticks
+  if (item.spawner) {
+    // An ominous item spawner's item: neither lifted nor bobbing, spinning by forty degrees a tick and grown over
+    // its first fifty (OminousItemSpawnerRenderer), from the age the game gives one it has not ticked (1)
+    const age = (still ? 0 : item.age) + 1
+    item.pivot.position.y = 0
+    item.pivot.rotation.y = (age * 40 % 360) * Math.PI / 180
+    item.pivot.scale.setScalar(Math.min(age, 50) / 50)
+    return
+  }
   const age = still ? 0 : item.age
   const offset = still ? 0 : item.bobOffset
   const lift = item.lift !== undefined ? item.lift : item.size / 2

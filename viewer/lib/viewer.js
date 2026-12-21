@@ -675,7 +675,10 @@ class Viewer {
     emitter.on('seaLevel', ({ seaLevel }) => { this.seaLevel = seaLevel })
     emitter.on('particle', (particle) => this.particles?.serverParticles(particle))
     emitter.on('blockBreak', ({ pos, stateId }) => this.particles?.destroyBlock(pos, stateId))
-    emitter.on('entityEvent', ({ id, name, event, item, yaw, pitch, explosions }) => this.particles?.entityEvent(event, name, () => this.entityBox(id), { item, yaw, pitch, explosions }))
+    emitter.on('entityEvent', ({ id, name, event, item, yaw, pitch, explosions }) => {
+      if (event === 'bite') this.entities.bite(id)
+      this.particles?.entityEvent(event, name, () => this.entityBox(id), { item, yaw, pitch, explosions })
+    })
     emitter.on('elderGuardian', () => this.elderGuardian())
     emitter.on('map', ({ id, colors, icons }) => this.entities.setMap(id, colors, icons))
     // (a block being broken, and how far: cracks.js)

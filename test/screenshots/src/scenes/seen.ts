@@ -764,4 +764,22 @@ const projectiles: Scene = {
 // (a breeze, its wind drawn as the game sorts it)
 const breezes = mobScene("mobs-breeze", [["breeze"], ["breeze"]]);
 
-export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking, swirls, newMobs, bigMobs, boats, moreMobs, projectiles, breezes];
+// What is left of the entities: the odd ones (held in the air or on the ground; the world is frozen)
+const oddities: Scene = {
+  name: "oddities",
+  tags: ["entities", ...LATE],
+  build(builder) {
+    builder.fill([-16, -1, -6], [16, -1, 6], "smooth_stone");
+    builder.summonRaw("evoker_fangs", [-12.5, 0, 0.5], "{Warmup:0}");
+    builder.summonRaw("firework_rocket", [-10.5, 1.5, 0.5], "{NoGravity:1b,LifeTime:1000,FireworksItem:{id:\"minecraft:firework_rocket\",count:1}}");
+    builder.summonRaw("command_block_minecart", [-5.5, 0, 0.5], "{NoGravity:1b}");
+    builder.summonRaw("spawner_minecart", [-3.5, 0, 0.5], "{NoGravity:1b}");
+    builder.summonRaw("giant", [2.5, 0, 0.5], "{NoAI:1b,PersistenceRequired:1b}");
+    builder.summonRaw("ender_dragon", [12.5, 2, 0.5], "{NoAI:1b,PersistenceRequired:1b}");
+    builder.view("front", [0, 6, -22], [0, 4, 0.5]);
+    builder.view("small", [-7, 2, -5], [-7, 0.5, 0.5]);
+    builder.view("dragon", [12, 6, -12], [12.5, 3, 0.5]);
+  },
+};
+
+export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking, swirls, newMobs, bigMobs, boats, moreMobs, projectiles, breezes, oddities];

@@ -309,9 +309,13 @@ function getEntityMesh (entity, scene, version) {
   // A dropped item is its own item's model, and the stack only arrives after the spawn.
   if (entity.itemName) {
     const shown = { name: entity.itemName, glint: entity.itemGlint, ...entity.itemLook }
-    return getItemMesh(heldItemKey(shown), version, () => missingModel(entity), 'ground', { count: entity.itemCount, seed: entity.itemId, glint: glints(shown), patterned: lookOf(shown) })
+    const mesh = getItemMesh(heldItemKey(shown), version, () => missingModel(entity), 'ground', { count: entity.itemCount, seed: entity.itemId, glint: glints(shown), patterned: lookOf(shown) })
+    if (entity.name === 'ominous_item_spawner' && mesh.item) mesh.item.spawner = true
+    return mesh
   }
-  if (entity.name === 'item') return null
+  if (entity.name === 'item' || entity.name === 'ominous_item_spawner') return null
+  // (what the game draws nothing of: an interaction, an area effect cloud, a marker, NoopRenderer)
+  if (NOTHING_DRAWN.has(entity.name) || gameEntity(entity.name)?.renderer === 'NoopRenderer') return new THREE.Object3D()
   if (entity.name === 'lightning_bolt') return boltMesh()
   if (DISPLAYED.has(entity.name)) return displayMesh(entity.name)
   // The game's own model where the game's models have been loaded
@@ -359,6 +363,8 @@ function getEntityMesh (entity, scene, version) {
 
   return missingModel(entity)
 }
+
+const NOTHING_DRAWN = new Set(['interaction', 'area_effect_cloud', 'marker'])
 
 function missingModel (entity) {
   const geometry = new THREE.BoxGeometry(entity.width, entity.height, entity.width)
@@ -788,6 +794,26 @@ function shotTurn (mesh, yaw, pitch, lift = 0) {
   // (about a point so high: the model moved by where that point goes less where it was)
   const turned = mesh.gameModel?.turned
   if (turned) turned.position.set(0, lift, 0).applyQuaternion(mesh.quaternion.clone().invert()).sub(new THREE.Vector3(0, lift, 0))
+}
+
+// Evoker fangs, unseen till they bite (EvokerFangsRenderer draws nothing before), then rising, snapping and sinking
+// over twenty ticks (EvokerFangs.getAnimationProgress, EvokerFangsModel.setupAnim)
+function biteFangs (mesh, ticks) {
+  const model = mesh.gameModel
+  if (model.turned) model.turned.visible = mesh.bitten !== undefined
+  if (mesh.bitten === undefined) return
+  mesh.bitten += ticks
+  const progress = Math.min(1, Math.max(0, mesh.bitten / 20))
+  const bite = Math.min(progress * 2, 1)
+  const open = 1 - bite * bite * bite
+  const scale = progress > 0.9 ? (1 - progress) / 0.1 : 1
+  for (const group of model.parts.upper_jaw ?? []) group.rotation.set(0, 0, Math.PI - open * 0.35 * Math.PI, 'ZYX')
+  for (const group of model.parts.lower_jaw ?? []) group.rotation.set(0, Math.PI, Math.PI + open * 0.35 * Math.PI, 'ZYX')
+  for (const group of model.parts.base ?? []) group.position.y = (24 - (progress + Math.sin(progress * 2.7)) * 7.2) / 16
+  for (const group of model.parts.root ?? []) {
+    group.position.y = (24 - 20 * scale) / 16
+    group.scale.setScalar(Math.max(scale, 1e-4))
+  }
 }
 
 // A creature's body turned towards its yaw (LivingEntity.tickHeadTurn: three tenths of the way each tick), from where
@@ -1392,6 +1418,12 @@ class Entities {
     return this.skyFlashTime > 0
   }
 
+  // Evoker fangs that begin to bite (worldView's 'bite')
+  bite (id) {
+    const mesh = this.entities[id]
+    if (mesh && mesh.bitten === undefined) mesh.bitten = 0
+  }
+
   animate (camera) {
     const now = performance.now()
     const ticks = (now - this.lastAnimate) / 50
@@ -1444,6 +1476,7 @@ class Entities {
       if (mesh.living) this.animateLiving(mesh, this.known[id], ticks)
       if (mesh.entityName === 'wither' && mesh.gameModel) this.turnWitherHeads(mesh, this.known[id], this.ticking?.frozen ? 0 : ticks)
       if (mesh.bodyYaw !== undefined) turnBody(mesh, this.known[id]?.yaw, this.ticking?.frozen ? 0 : ticks)
+      if (mesh.entityName === 'evoker_fangs' && mesh.gameModel) biteFangs(mesh, this.ticking?.frozen ? 0 : ticks)
       if (mesh.item) animateItem(mesh, ticks, this.stillItems)
     }
     // The sky flashes for two ticks after any bolt flashes (ClientLevel.tick counts skyFlashTime down, then a
@@ -1717,7 +1750,8 @@ class Entities {
       // (lit by the light at its eyes, Entity.getLightProbePosition; something on fire as block light 15 is
       // there, flames and all: EntityRenderer.getBlockLightLevel; a display by its own brightness, where it gives one)
       const eye = (mesh.modelKey && gameEntity(mesh.modelKey)?.eye) ?? 0.5
-      const override = mesh.display ? brightnessOverride(this.known[id]?.meta) : null
+      // (an ominous item spawner's item at full light, OminousItemSpawnerRenderer)
+      const override = mesh.display ? brightnessOverride(this.known[id]?.meta) : mesh.item?.spawner ? [15, 15] : null
       // (a glow frame at block light 5 at least: ItemFrameRenderer.getBlockLightLevel)
       const least = mesh.flames ? 15 : mesh.entityName === 'glow_item_frame' ? 5 : undefined
       const color = override && this.leashLight ? this.leashLight.color(override[0], override[1]) : colorAt({ x: mesh.position.x, y: mesh.position.y + eye, z: mesh.position.z }, least, mesh.entityName !== 'glow_item_frame')
@@ -1943,4 +1977,4 @@ class Entities {
   }
 }
 
-module.exports = { potionColour, shotTurn, Entities, gameModelKey, hangingPosition, drawDistance, phantomFlapTime, flapPhantom, showInvisible, swingTicks, flyingYRot, tntLook, stuckPlaces }
+module.exports = { potionColour, shotTurn, biteFangs, Entities, gameModelKey, hangingPosition, drawDistance, phantomFlapTime, flapPhantom, showInvisible, swingTicks, flyingYRot, tntLook, stuckPlaces }

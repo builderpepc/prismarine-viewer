@@ -45,8 +45,9 @@ function glintOf (override, enchantments) {
 // What lies on the ground as a dropped item: { itemName, itemCount, itemId (its number, which picks where the
 // copies of a stack lie), itemGlint? }, or {}
 function droppedItem (registry, entity) {
-  if (entity.name !== 'item' || !entity.metadata) return {}
-  const keys = registry.entitiesByName?.item?.metadataKeys
+  // (and the item an ominous item spawner shows: OminousItemSpawnerRenderer draws it as a dropped one's cluster)
+  if ((entity.name !== 'item' && entity.name !== 'ominous_item_spawner') || !entity.metadata) return {}
+  const keys = registry.entitiesByName?.[entity.name]?.metadataKeys
   const slots = keys ? [entity.metadata[keys.indexOf('item')]] : Object.values(entity.metadata)
   const slot = slots.find(slot => slot && typeof slot === 'object' && slot.present !== false && slot.itemCount !== 0 && (slot.itemId ?? slot.blockId) >= 0)
   if (!slot) return {}
@@ -723,6 +724,8 @@ class WorldView extends EventEmitter {
           }
           // (a snowball or an egg that hits: its bits)
           if (entityStatus === 3 && /^(snowball|egg|blue_egg|brown_egg)$/.test(e.name)) worldView.emitter.emit('entityEvent', { id: entityId, name: e.name, event: 'burst' })
+          // (evoker fangs that begin to bite: EvokerFangs.handleEntityEvent)
+          if (entityStatus === 4 && e.name === 'evoker_fangs') worldView.emitter.emit('entityEvent', { id: entityId, name: e.name, event: 'bite' })
           // (a rocket going off: its explosions, as its item's fireworks component has them)
           if (entityStatus === 17 && e.name === 'firework_rocket') worldView.emitter.emit('entityEvent', { id: entityId, name: e.name, event: 'firework', explosions: rocketExplosions(bot, e) })
         },

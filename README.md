@@ -336,7 +336,9 @@ Minecraft 26.1.2 (the class, shader or data file is named in the code):
   armour stand parts and pose); heads turn and nod and limbs swing by what the file says of each part;
   a creature's body starts where its head faced as it came and turns after its yaw as the game's does, and
   a guardian's eye follows the camera; arrows, tridents and llama spit point the way the game turns them, a thrown
-  potion takes the colour of what is in it, and a trader llama wears its decor;
+  potion takes the colour of what is in it, a trader llama wears its decor, evoker fangs are unseen till
+  they bite, then rise, snap and sink as the game's do, an ominous item spawner's item grows and spins at full
+  light, and what the game draws nothing of (an interaction, an area effect cloud, a marker) is not drawn;
   item frames, paintings, boats, minecarts with their loads, experience orbs; banners, heads, bells,
   pots, hanging signs, lecterns' and enchanting tables' books, beds, chests, signs, shulker boxes;
   dropped items and items in frames under the game's pose for that display (a dropped item turned by

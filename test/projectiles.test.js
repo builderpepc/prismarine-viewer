@@ -1,6 +1,6 @@
 /* eslint-env jest */
 const THREE = require('three')
-const { potionColour, shotTurn } = require('../viewer/lib/entities')
+const { potionColour, shotTurn, biteFangs } = require('../viewer/lib/entities')
 
 describe("a thrown potion's colour", () => {
   // PotionContents.getColor: its own colour first, else water's when it has no effects
@@ -43,5 +43,48 @@ describe('an arrow, a trident or llama spit in flight', () => {
     expect(at.x).toBeCloseTo(0)
     expect(at.y).toBeCloseTo(0.15)
     expect(at.z).toBeCloseTo(0)
+  })
+})
+
+describe('evoker fangs', () => {
+  // EvokerFangsRenderer draws nothing till they bite; EvokerFangsModel.setupAnim: they rise, snap shut, and shrink
+  // away over the last tenth of twenty ticks
+  const fangs = () => {
+    const part = () => [new THREE.Group()]
+    const turned = new THREE.Group()
+    return { gameModel: { turned, parts: { root: part(), base: part(), upper_jaw: part(), lower_jaw: part() } } }
+  }
+  test('are unseen till they bite', () => {
+    const mesh = fangs()
+    biteFangs(mesh, 5)
+    expect(mesh.gameModel.turned.visible).toBe(false)
+  })
+  test('rise and close as they bite, then shrink away', () => {
+    const mesh = fangs()
+    mesh.bitten = 0
+    biteFangs(mesh, 2)
+    expect(mesh.gameModel.turned.visible).toBe(true)
+    const opened = mesh.gameModel.parts.upper_jaw[0].rotation.z
+    biteFangs(mesh, 8)
+    expect(mesh.gameModel.parts.upper_jaw[0].rotation.z).toBeCloseTo(Math.PI)
+    expect(opened).toBeLessThan(Math.PI)
+    expect(mesh.gameModel.parts.root[0].scale.x).toBe(1)
+    biteFangs(mesh, 9)
+    expect(mesh.gameModel.parts.root[0].scale.x).toBeCloseTo(0.5)
+  })
+})
+
+describe("an ominous item spawner's item", () => {
+  const { animateItem } = require('../viewer/lib/entity/Item')
+  // OminousItemSpawnerRenderer: grown over fifty ticks, turned by forty degrees a tick, not lifted
+  test('grows and spins with its age', () => {
+    const pivot = new THREE.Object3D()
+    const mesh = { item: { pivot, age: 0, size: 0, bobOffset: 0, spawner: true } }
+    animateItem(mesh, 24)
+    expect(pivot.scale.x).toBeCloseTo(0.5)
+    expect(pivot.rotation.y).toBeCloseTo((25 * 40 % 360) * Math.PI / 180)
+    expect(pivot.position.y).toBe(0)
+    animateItem(mesh, 100)
+    expect(pivot.scale.x).toBe(1)
   })
 })
