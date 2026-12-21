@@ -12,7 +12,8 @@ import { actorsAt, WORLD_SCENES } from "./world.js";
 /** The scenes in grid order. Append new ones: a scene's place in the list is its place in the world. */
 // (a scene's place in the world goes by its place in this list: a new one goes at the end, or every scene after it
 // moves, and what their references show of the world around them with it)
-// (the sweep last: scenes added later go after it, so that it keeps its places)
+// (each list here is closed: a scene added to one moves every scene in the lists after it, and what their
+// references show of the world around them with it. New scenes go in a list of their own, at the end)
 export const SCENES: Scene[] = [...BLOCK_SCENES, ...WORLD_SCENES, ...DIMENSION_SCENES, ...SEEN_SCENES, ...SWEEP_SCENES, ...VARIANT_SCENES];
 
 /** A calibration copy is turned by this much: about half a pixel at 640x360. */

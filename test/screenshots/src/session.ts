@@ -257,7 +257,8 @@ export async function openSession(name: string, kind: WorldKind): Promise<Sessio
 
 /** Save a running server's world (flushed to disk first) as a copy at `dest` (its level.dat directly in it). */
 export async function saveWorld(session: Session, dest: string): Promise<void> {
-  await session.rcon.send("save-all flush", { timeoutMs: 120_000 });
+  // (the whole scene world, which takes minutes once it holds every scene)
+  await session.rcon.send("save-all flush", { timeoutMs: 900_000 });
   rmSync(dest, { recursive: true, force: true });
   cpSync(join(session.dir, "world"), dest, { recursive: true });
   rmSync(join(dest, "session.lock"), { force: true });

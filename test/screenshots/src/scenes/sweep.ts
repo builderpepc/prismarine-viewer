@@ -534,8 +534,24 @@ function framedScene(name: string, items: string[]): Scene {
   };
 }
 
+/** The same items dropped on the floor, ten across and four deep (the game's ground display: ItemEntityRenderer). */
+function droppedScene(name: string, items: string[]): Scene {
+  return {
+    name,
+    tags: ["sweep", "entities", "objects"],
+    build(builder) {
+      builder.fill([-6, -1, -6], [5, -1, 4], "smooth_stone");
+      items.forEach((item, index) => {
+        builder.summonRaw("item", [-4.5 + (index % 10), 0, 2.5 - Math.floor(index / 10)], `{Item:{id:"minecraft:${item}",count:1},Age:-32768,PickupDelay:32767,NoGravity:1b,Motion:[0d,0d,0d]}`);
+      });
+      builder.view("floor", [0, 3.2, -3.4], [0, 0, 1]);
+    },
+  };
+}
+
 export const SWEEP_SCENES: Scene[] = [
   ...SWEPT.map((names, index) => rowScene(`sweep-${index + 1}`, ["sweep"], blocks(names), 10)),
   ...HELD.map((exhibits, index) => rowScene(`sweep-held-${index + 1}`, ["sweep"], exhibits, 10)),
   ...FRAMED.map((items, index) => framedScene(`sweep-items-${index + 1}`, items)),
+  ...FRAMED.map((items, index) => droppedScene(`sweep-dropped-${index + 1}`, items)),
 ];
