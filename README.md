@@ -34,7 +34,7 @@ Web based viewer for servers and bots
 
 The same views of the same world: the first column is the real Minecraft client, the last is upstream's
 master (`8a3ce60`) with the same 26.1 textures. What moves is held at one moment in the first two (upstream
-has no such setting, nor the animations). `test/screenshots` takes such pictures of some 920 views and
+has no such setting, nor the animations). `test/screenshots` takes such pictures of some 1,480 views and
 measures the difference.
 
 Supports versions 1.8.8, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 1.16.1, 1.16.4, 1.17.1, 1.18.1, 1.19, 1.20.1, 1.21.1, 1.21.4. Other versions of the same major (e.g. 1.21.8) render with the textures and models of the closest supported one.
@@ -254,8 +254,9 @@ npm run jestTest -- -t "1.9.4"     # upstream's tests that drive a page in a bro
 cd test/screenshots && npm install && npm run shots -- test    # the viewer against the real client
 ```
 
-The screenshot tests (`test/screenshots/README.md`) draw some 790 views of a built scene world and of
-generated terrain with both the viewer and the real Minecraft 26.1.2 client, and compare them: the
+The screenshot tests (`test/screenshots/README.md`) draw some 1,480 views of a built scene world and of
+generated terrain (among them every block in its default state, every item in a frame and on the ground, every
+entity type and every variant of those that come in variants) with both the viewer and the real Minecraft 26.1.2 client, and compare them: the
 references are taken by the real client on your machine (`npm run shots -- references`), and the pass
 limits are measured from the game's own variation between two screenshots half a pixel apart.
 

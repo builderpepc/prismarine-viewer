@@ -206,7 +206,8 @@ banner patterns).
 
 ## Adding views
 
-Add a scene to `src/scenes/` (append it to `SCENES`: a scene's index is its place in the world), or views
+Add a scene to `src/scenes/` (in a list of its own at the end of `SCENES`: a scene's index is its place in the
+world, and one added to a list before others moves all of theirs, and what their references show), or views
 to an existing one; then `npm run shots -- references`, which rebuilds the world if the commands changed,
 retakes the screenshots and recalibrates. Views alone do not change the world. Views added after the
 references were taken are tagged `late`, which keeps them out of the choice of calibration copies (so
