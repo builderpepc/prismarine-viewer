@@ -5,12 +5,12 @@ const COLOURS = ["white", "orange", "magenta", "light_blue", "yellow", "lime", "
 const WOODS = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak"];
 
 /** Exhibits of plain blocks. */
-function blocks(names: string[]): Exhibit[] {
+export function blocks(names: string[]): Exhibit[] {
   return names.map((block) => ({ block }));
 }
 
 /** A scene that is one layout of exhibits. */
-function rowScene(name: string, tags: string[], exhibits: Exhibit[], perRow = 10): Scene {
+export function rowScene(name: string, tags: string[], exhibits: Exhibit[], perRow = 10): Scene {
   return {
     name,
     tags: ["blocks", ...tags],

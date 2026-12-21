@@ -5,6 +5,7 @@
 import type { Scene } from "../scene.js";
 
 import { mobScene } from "./world.js";
+import { blocks, rowScene } from "./blocks.js";
 import { breaking, fishing } from "./among.js";
 const LATE = ["late"];
 const invisibleForever = 'active_effects:[{id:"minecraft:invisibility",duration:-1,show_particles:0b}]';
@@ -782,4 +783,16 @@ const oddities: Scene = {
   },
 };
 
-export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking, swirls, newMobs, bigMobs, boats, moreMobs, projectiles, breezes, oddities];
+// The newer blocks, some drawn by block entity renderers of their own (a copper golem statue)
+const newerBlocks = rowScene(
+  "blocks-newer",
+  ["entities"],
+  blocks([
+    "vault", "vault[ominous=true]", "trial_spawner", "trial_spawner[ominous=true]", "creaking_heart", "creaking_heart[axis=x,creaking_heart_state=awake]",
+    "copper_golem_statue", "oxidized_copper_golem_statue[copper_golem_pose=sitting,facing=east]", "suspicious_sand", "suspicious_gravel[dusted=2]",
+    "sculk_catalyst", "sculk_shrieker", "sculk_shrieker[can_summon=true]", "calibrated_sculk_sensor", "calibrated_sculk_sensor[facing=east]", "test_block", "dried_ghast", "dried_ghast[hydration=3,facing=west]",
+  ]),
+  9,
+);
+
+export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking, swirls, newMobs, bigMobs, boats, moreMobs, projectiles, breezes, oddities, newerBlocks];

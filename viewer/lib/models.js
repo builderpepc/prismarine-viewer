@@ -588,6 +588,33 @@ function lightingCorners (element, corners, localMatrix, localShift, globalMatri
   return plain.map((vertex) => vertex.map((value, axis) => box[axis][value > plainLow[axis] + 1e-6 ? 1 : 0]))
 }
 
+// The way a face of an element looks, from its corners in the order its quad is drawn (FaceBakery.calculateFacing):
+// the named way, turned as the block is, but for an element turned inside out, whose faces look the other way
+function facing (element, face, localMatrix, localShift, globalMatrix, globalShift) {
+  const named = matmul3(globalMatrix, elemFaces[face].dir)
+  const corners = elemFaces[face].corners.map((pos) => {
+    const vertex = [element[pos[0] ? 'to' : 'from'][0], element[pos[1] ? 'to' : 'from'][1], element[pos[2] ? 'to' : 'from'][2]]
+    return vecadd3(matmul3(globalMatrix, vecadd3(matmul3(localMatrix, vertex), localShift)), globalShift)
+  })
+  const edge = (to) => vecsub3(corners[to], corners[0])
+  const [p, q] = [edge(1), edge(2)]
+  const normal = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]
+  // (as drawn: models.js's corners wind the named way for an element the right way out)
+  const named0 = [0, 1, 2].map((axis) => elemFaces[face].dir[axis])
+  const plain = (() => {
+    const at = elemFaces[face].corners.map((pos) => [0, 1, 2].map((axis) => pos[axis] ? 16 : 0))
+    const a = vecsub3(at[1], at[0])
+    const b = vecsub3(at[2], at[0])
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  })()
+  // (the corners' turn the right way out, against the named way: the same sign for every face)
+  const sense = Math.sign(plain[0] * named0[0] + plain[1] * named0[1] + plain[2] * named0[2]) || 1
+  const length = Math.hypot(...normal)
+  if (length < 1e-9) return named
+  const looks = normal.map((value) => value * sense / length)
+  return looks[0] * named[0] + looks[1] * named[1] + looks[2] * named[2] < 0 ? named.map((value) => -value) : named
+}
+
 function prepareElement (faces, world, block, element, globalMatrix, globalShift, uvlock) {
   let localMatrix = null
   let localShift = null
@@ -598,7 +625,9 @@ function prepareElement (faces, world, block, element, globalMatrix, globalShift
   }
   for (const face in element.faces) {
     const eFace = element.faces[face]
-    const dir = matmul3(globalMatrix, elemFaces[face].dir)
+    // (the way the face looks is the way its corners turn, FaceBakery.calculateFacing: the named way but for an
+    // element whose "from" is beyond its "to", whose faces look inwards and are lit and shaded so)
+    const dir = facing(element, face, localMatrix, localShift, globalMatrix, globalShift)
     const cullName = eFace.cullface === 'bottom' ? 'down' : eFace.cullface
     const cullDir = cullName && elemFaces[cullName] ? matmul3(globalMatrix, elemFaces[cullName].dir) : dir
     const { u, v, su, sv } = eFace.texture
@@ -1112,4 +1141,4 @@ function getModelVariants (block, blockStates) {
   return { slots: [], multipart: false }
 }
 
-module.exports = { getSectionGeometry, particleOf, blockModelFaces, cardinalShade, CARDINAL, rescaleRotation, insetUv, fluidFlow, ownFluidHeight, elemFaces, wholeSixteenths, lightingCorners }
+module.exports = { facing, getSectionGeometry, particleOf, blockModelFaces, cardinalShade, CARDINAL, rescaleRotation, insetUv, fluidFlow, ownFluidHeight, elemFaces, wholeSixteenths, lightingCorners }

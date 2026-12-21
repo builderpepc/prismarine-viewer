@@ -185,3 +185,22 @@ describe('where smooth lighting takes the corners of a face to be', () => {
     }
   })
 })
+
+describe('the way a face looks', () => {
+  const { facing: way } = require('../viewer/lib/models')
+  const facing = (...args) => way(...args).map((value) => value + 0)
+  // FaceBakery.calculateFacing: from the way its corners turn
+  test('is its own way for an element the right way out', () => {
+    const element = { from: [2, 0, 2], to: [14, 8, 14] }
+    for (const [face, way] of [['up', [0, 1, 0]], ['down', [0, -1, 0]], ['north', [0, 0, -1]], ['east', [1, 0, 0]]]) {
+      expect(facing(element, face, null, null, null, null).map(Math.round)).toEqual(way)
+    }
+  })
+  test('is the other way where the element is turned inside out across the face', () => {
+    // (a vault's inner box: its x from high to low, so its faces across x look inwards, its east and west faces not)
+    const element = { from: [15.998, 3.002, 0.002], to: [0.002, 15.998, 15.998] }
+    expect(facing(element, 'down', null, null, null, null).map(Math.round)).toEqual([0, 1, 0])
+    expect(facing(element, 'north', null, null, null, null).map(Math.round)).toEqual([0, 0, 1])
+    expect(facing(element, 'east', null, null, null, null).map(Math.round)).toEqual([1, 0, 0])
+  })
+})
