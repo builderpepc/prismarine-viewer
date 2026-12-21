@@ -272,6 +272,8 @@ public final class ModelDumper {
             file.add("signs", dumper.signs);
             file.add("textColours", textColours());
             file.add("dyeColours", dyeColours());
+            file.add("potionEffects", potionEffects());
+            file.add("effectColours", effectColours());
             file.add("bannerPatterns", dumper.bannerPatterns());
         }
         file.add("cubes", dumper.cubes);
@@ -1289,6 +1291,38 @@ public final class ModelDumper {
     }
 
     /** The colour each dye tints a picture with (DyeColor.getTextureDiffuseColor: banner patterns), by its name. */
+    /**
+     * Each potion's effects, by the potion's number in its registry (as the item's potion_contents names it):
+     * {@code [[effect, amplifier, visible], ...]}, each effect by its number, for PotionContents.getColor's mix.
+     */
+    private static com.google.gson.JsonArray potionEffects() {
+        com.google.gson.JsonArray out = new com.google.gson.JsonArray();
+        var registry = net.minecraft.core.registries.BuiltInRegistries.POTION;
+        var effects = net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT;
+        for (int id = 0; id < registry.size(); id++) {
+            com.google.gson.JsonArray own = new com.google.gson.JsonArray();
+            for (var effect : registry.get(id).orElseThrow().value().getEffects()) {
+                com.google.gson.JsonArray one = new com.google.gson.JsonArray();
+                one.add(effects.getId(effect.getEffect().value()));
+                one.add(effect.getAmplifier());
+                one.add(effect.isVisible());
+                own.add(one);
+            }
+            out.add(own);
+        }
+        return out;
+    }
+
+    /** Each mob effect's colour (MobEffect.getColor), by its number in its registry, for a potion's own effects. */
+    private static com.google.gson.JsonArray effectColours() {
+        com.google.gson.JsonArray out = new com.google.gson.JsonArray();
+        var registry = net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT;
+        for (int id = 0; id < registry.size(); id++) {
+            out.add(registry.get(id).orElseThrow().value().getColor() & 0xFFFFFF);
+        }
+        return out;
+    }
+
     private static JsonObject dyeColours() {
         JsonObject out = new JsonObject();
         for (net.minecraft.world.item.DyeColor dye : net.minecraft.world.item.DyeColor.values()) {

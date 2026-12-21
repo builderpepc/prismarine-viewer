@@ -114,6 +114,8 @@ function entityLook (registry, entity) {
     // (a wither's health, for whether it is at half or less: WitherBoss.isPowered; what its side heads look at)
     if (keys[index] === 'health' && entity.name === 'wither') meta.health = value
     if ((keys[index] === 'target_b' || keys[index] === 'target_c') && entity.name === 'wither') meta[keys[index]] = value
+    // (a thrown potion's contents, which colour it: entities.js potionTint)
+    if (keys[index] === 'item_stack' && /^(splash|lingering)_potion$/.test(entity.name)) meta.potion = potionOf(value)
     // (an item display's item, as what is held is told)
     if (keys[index] === 'item_stack' && entity.name === 'item_display') meta.item_stack = slotItem(registry, value)
     // (a text display's text, as runs: nameTag.js)
@@ -350,6 +352,18 @@ function oldLooks (nbt) {
   const found = {}
   if (typeof tag.Base === 'number' && DYES[tag.Base]) found.base = DYES[tag.Base]
   if (Array.isArray(tag.Patterns) && tag.Patterns.length > 0) found.patterns = bannerPatterns(tag).map(({ pattern, color }) => ({ pattern, color }))
+  return found
+}
+
+// What a potion in a slot holds, as its potion_contents has it: { id?, color?, effects?: [[effect, amplifier,
+// visible]] }; null for none
+function potionOf (slot) {
+  const contents = (Array.isArray(slot?.components) ? slot.components : []).find((one) => one.type === 'potion_contents')?.data
+  if (!contents || typeof contents !== 'object') return null
+  const found = {}
+  if (typeof contents.potionId === 'number') found.id = contents.potionId
+  if (typeof contents.customColor === 'number') found.color = contents.customColor & 0xffffff
+  if (contents.customEffects?.length > 0) found.effects = contents.customEffects.map(({ id, details }) => [id, details?.amplifier ?? 0, details?.showParticles !== false])
   return found
 }
 

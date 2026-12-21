@@ -335,7 +335,8 @@ Minecraft 26.1.2 (the class, shader or data file is named in the code):
   is shorn, a villager's type and trade, cats, wolves, cows and the other registry variants, horses,
   armour stand parts and pose); heads turn and nod and limbs swing by what the file says of each part;
   a creature's body starts where its head faced as it came and turns after its yaw as the game's does, and
-  a guardian's eye follows the camera;
+  a guardian's eye follows the camera; arrows, tridents and llama spit point the way the game turns them, a thrown
+  potion takes the colour of what is in it, and a trader llama wears its decor;
   item frames, paintings, boats, minecarts with their loads, experience orbs; banners, heads, bells,
   pots, hanging signs, lecterns' and enchanting tables' books, beds, chests, signs, shulker boxes;
   dropped items and items in frames under the game's pose for that display (a dropped item turned by
@@ -396,10 +397,11 @@ Minecraft 26.1.2 (the class, shader or data file is named in the code):
   its age, as its data has it), and a purple one, at most 50 blocks, for two seconds after it sends something
   through (its block event; not in the screenshot tests, the world being frozen).
 - **Energy swirls** over charged creepers and withers at half their health or less (`EnergySwirlLayer`), sliding
-  with their age, unlit and added to what is behind, and a breeze's wind (`BreezeWindLayer`), sliding, blended over
-  what is behind in the breeze's light, its idle animation playing (`viewer/lib/keyframes.js`: the game's keyframe
+  with their age, unlit and added to what is behind, and a breeze's or a wind charge's wind (`BreezeWindLayer`,
+  `WindChargeRenderer`), sliding, blended over what is behind in its light, its quads sorted together farthest first
+  as the game sorts them, a breeze's idle animation playing (`viewer/lib/keyframes.js`: the game's keyframe
   animations, dumped, as `KeyframeAnimation` plays them; not where the world is frozen, where the client never starts
-  it). A breeze is not yet in the screenshot tests: its rods and wind come out a little unlike the game's. A wither's
+  it). A wither's
   side heads turned as the client turns them (towards
   their targets, else the body, from where they first were), its ribcage and tail swinging with its age.
 - **End crystals** bob and spin by their own clock (`EndCrystalModel`), without their base where they have none,

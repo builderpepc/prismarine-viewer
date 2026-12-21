@@ -718,4 +718,50 @@ const boats: Scene = {
   },
 };
 
-export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking, swirls, newMobs, bigMobs, boats];
+const moreMobs = mobScene("mobs-more", [
+  ["axolotl", "Variant:0"],
+  ["bogged"],
+  ["camel"],
+  ["camel_husk"],
+  ["frog", "variant:\"minecraft:temperate\""],
+  ["trader_llama", "Variant:0"],
+  ["illusioner"],
+  ["parched"],
+]);
+
+// Projectiles held in the air (the world is frozen, so they stay where they are summoned)
+const projectiles: Scene = {
+  name: "projectiles",
+  tags: ["entities", ...LATE],
+  build(builder) {
+    builder.fill([-14, -1, -4], [14, -1, 4], "smooth_stone");
+    const flying: [string, string][] = [
+      ["snowball", ""],
+      ["egg", ""],
+      ["ender_pearl", ""],
+      ["fireball", "ExplosionPower:1b,"],
+      ["small_fireball", ""],
+      ["dragon_fireball", ""],
+      ["wither_skull", ""],
+      ["shulker_bullet", ""],
+      ["spectral_arrow", ""],
+      ["wind_charge", ""],
+      ["breeze_wind_charge", ""],
+      ["llama_spit", ""],
+      ["splash_potion", "Item:{id:\"minecraft:splash_potion\",count:1,components:{\"minecraft:potion_contents\":{potion:\"minecraft:healing\"}}},"],
+      ["lingering_potion", "Item:{id:\"minecraft:lingering_potion\",count:1,components:{\"minecraft:potion_contents\":{potion:\"minecraft:poison\"}}},"],
+      ["eye_of_ender", ""],
+    ];
+    flying.forEach(([type, nbt], index) => {
+      builder.summonRaw(type, [-12.5 + index * 1.8, 1.2, 0.5], `{${nbt}NoGravity:1b,Motion:[0d,0d,0d],Rotation:[${index * 24}f,${index * 6 - 30}f]}`);
+    });
+    builder.view("front", [0.5, 2.2, -7], [0.5, 1.2, 0.5]);
+    builder.view("left", [-8, 2, -3], [-8, 1.2, 0.5]);
+    builder.view("right", [9, 2, -3], [9, 1.2, 0.5]);
+  },
+};
+
+// (a breeze, its wind drawn as the game sorts it)
+const breezes = mobScene("mobs-breeze", [["breeze"], ["breeze"]]);
+
+export const SEEN_SCENES: Scene[] = [invisible, burning, glowing, inside, leads, riding, dressedAnimals, pets, signs, banners, enchanted, enchantedItems, sleepers, bodies, snowline, farTextures, shields, campfires, heads, displays, beacons, crystals, portals, maps, shadows, fishing, breaking, swirls, newMobs, bigMobs, boats, moreMobs, projectiles, breezes];

@@ -11,7 +11,7 @@ const { javaRandom } = require('./blockRandom')
 const { FishingLine, handPosition } = require('./fishing')
 const { animateParts } = require('./keyframes')
 const { loadTexture } = globalThis.isElectron ? require('./utils.electron.js') : require('./utils')
-const { gameData, buildLayers, gameEntity, gamePartCubes, slideSwirls, hasGameModel, gameModelFar, gameModelBox, variantNames, gameEntityMesh, poseGameModel, showSkinParts, hangCape, flapCape, rotateGameModelPart, faceGameModel, REST_AGE, withTexture, texturePath, saddle, wearOnBody } = require('./gameModels')
+const { gameData, sortWind, buildLayers, gameEntity, gamePartCubes, slideSwirls, hasGameModel, gameModelFar, gameModelBox, variantNames, gameEntityMesh, poseGameModel, showSkinParts, hangCape, flapCape, rotateGameModelPart, faceGameModel, REST_AGE, withTexture, texturePath, saddle, wearOnBody } = require('./gameModels')
 const { flameMesh, faceFlames } = require('./entity/flame')
 const { leashMesh, placeLeash, turnedOffset } = require('./entity/leash')
 const { wearArmour, holdItems, thrustSpear, kineticOf, swingOf, undress, itemName, glints, lookOf, heldItemKey } = require('./wearing')
@@ -730,6 +730,66 @@ function lookGuardianEye (mesh, record, camera) {
   }
 }
 
+// The colour of a potion's contents (PotionContents.getColor): its own colour, else its effects' mixed by
+// strength, the visible ones (its potion's from the models file: potionEffects), else water's
+const POTION_DEFAULT = 0x385dc6
+function potionColour (potion) {
+  if (!potion) return POTION_DEFAULT
+  if (potion.color !== undefined) return potion.color
+  const file = gameData()
+  // (a potion's own effects, then those added: getAllEffects)
+  const effects = [...(potion.id === undefined ? [] : file?.potionEffects?.[potion.id] ?? []), ...(potion.effects ?? [])]
+  let red = 0
+  let green = 0
+  let blue = 0
+  let weight = 0
+  const add = (colour, strength) => {
+    red += strength * (colour >> 16 & 255)
+    green += strength * (colour >> 8 & 255)
+    blue += strength * (colour & 255)
+    weight += strength
+  }
+  for (const [effect, amplifier, visible] of effects) {
+    const colour = file?.effectColours?.[effect]
+    if (visible && typeof colour === 'number') add(colour, amplifier + 1)
+  }
+  if (weight === 0) return POTION_DEFAULT
+  return Math.floor(red / weight) << 16 | Math.floor(green / weight) << 8 | Math.floor(blue / weight)
+}
+
+// A thrown potion's bottle tinted as its contents (ThrownItemRenderer's item: the overlay takes the colour)
+function potionTint (mesh, potion) {
+  const colour = potionColour(potion)
+  mesh.traverse((part) => {
+    if (!part.isMesh || !/potion_overlay/.test(part.userData.texture ?? '')) return
+    const colours = part.geometry.getAttribute('color')
+    if (!colours) return
+    for (let at = 0; at < colours.count; at++) colours.setXYZ(at, (colour >> 16 & 255) / 255, (colour >> 8 & 255) / 255, (colour & 255) / 255)
+    colours.needsUpdate = true
+  })
+}
+
+// What flies point first, as ArrowRenderer, LlamaSpitRenderer and ThrownTridentRenderer turn it: about y by its
+// yaw less a quarter, then about z by its pitch
+const SHOT_PROJECTILES = new Set(['arrow', 'spectral_arrow', 'llama_spit', 'trident'])
+// (how high it is turned about: LlamaSpitRenderer lifts it first)
+const SHOT_LIFT = { llama_spit: 0.15 }
+const UNTURNED_PROJECTILES = new Set(['shulker_bullet', 'wind_charge', 'breeze_wind_charge'])
+const Y_AXIS = new THREE.Vector3(0, 1, 0)
+const X_AXIS = new THREE.Vector3(1, 0, 0)
+// (the file has it at a yaw and pitch of nought, under the quarter turn: so it is turned by the game's yaw about y
+// and by its pitch about x before that, the model's own half turn taken back, gameEntityMesh)
+function shotTurn (mesh, yaw, pitch, lift = 0) {
+  const gameYaw = Math.PI - yaw
+  // (mineflayer's pitch is the game's, negated)
+  mesh.quaternion.setFromAxisAngle(Y_AXIS, gameYaw)
+    .multiply(new THREE.Quaternion().setFromAxisAngle(X_AXIS, pitch))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(Y_AXIS, Math.PI))
+  // (about a point so high: the model moved by where that point goes less where it was)
+  const turned = mesh.gameModel?.turned
+  if (turned) turned.position.set(0, lift, 0).applyQuaternion(mesh.quaternion.clone().invert()).sub(new THREE.Vector3(0, lift, 0))
+}
+
 // A creature's body turned towards its yaw (LivingEntity.tickHeadTurn: three tenths of the way each tick), from where
 // it was; held while the world is frozen
 function turnBody (mesh, yaw, ticks) {
@@ -1350,6 +1410,7 @@ class Entities {
         if (mesh.gameModel) faceGameModel(mesh, camera)
         if (mesh.entityName === 'fishing_bobber') this.fishLine(mesh, this.known[id])
         if ((mesh.entityName === 'guardian' || mesh.entityName === 'elder_guardian') && mesh.gameModel) lookGuardianEye(mesh, this.known[id], camera.position)
+        if (mesh.gameModel && mesh.windSorted !== false) mesh.windSorted = sortWind(mesh, camera.position)
         // (a player with a bobber out holds the rod cast)
         if (mesh.gameModel?.avatar) {
           const fishing = fishers.has(String(id))
@@ -1829,6 +1890,11 @@ class Entities {
       e.living.fallFlying = isFallFlying(record?.meta)
       e.living.baby = !!record?.meta?.baby
     }
+    // (a thrown potion's colour, which comes with its item after the spawn)
+    if (record && /^(splash|lingering)_potion$/.test(record.name) && e.gameModel && e.potionShown !== record.meta?.potion) {
+      e.potionShown = record.meta?.potion
+      potionTint(e, record.meta?.potion)
+    }
     if (record && HANGING.has(record.name)) {
       // A frame on a floor or a ceiling: ItemFrameRenderer turns it a quarter about x under its half turn
       const pitch = record.pitch ?? 0
@@ -1853,6 +1919,20 @@ class Entities {
       // which the game sets at random for a dropped item and mineflayer gives as pi less the game's)
     } else if (e.living && record?.name === 'player') {
       // (a player's body comes round after the head: animateLiving)
+    } else if (e.gameModel && UNTURNED_PROJECTILES.has(record?.name)) {
+      // (turned by nothing of its own: ShulkerBulletRenderer spins it by its age, WindChargeRenderer not at all; the
+      // half turn the model is under taken back, gameEntityMesh)
+      e.rotation.set(0, Math.PI, 0)
+      // (a wind charge's wind slides by three hundredths a tick, WindChargeRenderer.xOffset: at the age the file has it)
+      if (record.name !== 'shulker_bullet') {
+        e.traverse((part) => {
+          if (!part.material?.userData.swirl) return
+          part.material.userData.offset = [(REST_AGE * 0.03) % 1, 0]
+          part.material.map?.offset.set(...part.material.userData.offset)
+        })
+      }
+    } else if (e.gameModel && SHOT_PROJECTILES.has(record?.name) && (entity.yaw ?? record?.yaw) !== undefined) {
+      shotTurn(e, entity.yaw ?? record.yaw, entity.pitch ?? record.pitch ?? 0, SHOT_LIFT[record.name])
     } else if (e.bodyYaw !== undefined) {
       // (a creature's body comes round to its yaw as the world ticks: turnBodies)
     } else if (entity.yaw) {
@@ -1863,4 +1943,4 @@ class Entities {
   }
 }
 
-module.exports = { Entities, gameModelKey, hangingPosition, drawDistance, phantomFlapTime, flapPhantom, showInvisible, swingTicks, flyingYRot, tntLook, stuckPlaces }
+module.exports = { potionColour, shotTurn, Entities, gameModelKey, hangingPosition, drawDistance, phantomFlapTime, flapPhantom, showInvisible, swingTicks, flyingYRot, tntLook, stuckPlaces }

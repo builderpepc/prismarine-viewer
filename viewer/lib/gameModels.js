@@ -319,6 +319,8 @@ function swirlMaterial (version, texture, owned, kind) {
     const slid = map.clone()
     slid.needsUpdate = true
     slid.wrapS = slid.wrapT = THREE.RepeatWrapping
+    // (where it was slid to before its picture came)
+    if (material.userData.offset) slid.offset.set(...material.userData.offset)
     material.map = slid
     material.visible = !material.userData.hidden
     material.needsUpdate = true
@@ -345,6 +347,91 @@ function slideSwirls (mesh, age) {
     const [u, v] = swirlOffset(kind, age)
     part.material.map.offset.set(u, v)
   })
+}
+
+// A breeze's or a wind charge's wind, drawn as the game draws it (RenderTypes.breezeWind sorts on upload): all its
+// quads together, the farthest from the camera first, each writing depth, so that what is near covers what is far
+// and not the other way about. Its parts are drawn as one, from where each is this frame; `camera` is where the
+// camera is in the world. False for an entity with no wind, which needs this no more.
+const windMatrix = new THREE.Matrix4()
+const windNormals = new THREE.Matrix3()
+const windCamera = new THREE.Vector3()
+const windPoint = new THREE.Vector3()
+function sortWind (mesh, camera) {
+  if (!mesh.wind) {
+    const parts = []
+    mesh.traverse((part) => { if (part.isMesh && part.material?.userData.swirl === 'breeze') parts.push(part) })
+    if (parts.length === 0) return false
+    const count = parts.reduce((sum, part) => sum + part.geometry.getAttribute('position').count, 0)
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
+    geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
+    const uv = new Float32Array(count * 2)
+    let at = 0
+    for (const part of parts) {
+      const from = part.geometry.getAttribute('uv')
+      uv.set(from.array.subarray(0, from.count * 2), at * 2)
+      at += from.count
+    }
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    geometry.setIndex(new THREE.BufferAttribute(count > 65535 ? new Uint32Array(count) : new Uint16Array(count), 1))
+    const merged = new THREE.Mesh(geometry, parts[0].material)
+    merged.matrixAutoUpdate = false
+    merged.renderOrder = 1
+    merged.frustumCulled = false
+    mesh.add(merged)
+    for (const part of parts) part.visible = false
+    mesh.wind = { parts, merged, middles: new Float32Array(count / 6 * 3), away: new Float32Array(count / 6) }
+    const dispose = mesh.dispose
+    mesh.dispose = () => {
+      geometry.dispose()
+      dispose?.()
+    }
+  }
+  const { parts, merged, middles, away } = mesh.wind
+  mesh.updateMatrixWorld(true)
+  const toLocal = new THREE.Matrix4().copy(mesh.matrixWorld).invert()
+  windCamera.copy(camera).applyMatrix4(toLocal)
+  const position = merged.geometry.getAttribute('position')
+  const normal = merged.geometry.getAttribute('normal')
+  let at = 0
+  for (const part of parts) {
+    windMatrix.multiplyMatrices(toLocal, part.matrixWorld)
+    windNormals.getNormalMatrix(windMatrix)
+    const from = part.geometry.getAttribute('position')
+    const fromNormal = part.geometry.getAttribute('normal')
+    for (let vertex = 0; vertex < from.count; vertex++, at++) {
+      windPoint.fromBufferAttribute(from, vertex).applyMatrix4(windMatrix)
+      position.setXYZ(at, windPoint.x, windPoint.y, windPoint.z)
+      windPoint.fromBufferAttribute(fromNormal, vertex).applyMatrix3(windNormals).normalize()
+      normal.setXYZ(at, windPoint.x, windPoint.y, windPoint.z)
+    }
+  }
+  // (each quad by its middle, its six corners being two triangles over four points)
+  const quads = away.length
+  for (let quad = 0; quad < quads; quad++) {
+    let x = 0
+    let y = 0
+    let z = 0
+    for (const corner of [0, 1, 2, 5]) {
+      x += position.getX(quad * 6 + corner) / 4
+      y += position.getY(quad * 6 + corner) / 4
+      z += position.getZ(quad * 6 + corner) / 4
+    }
+    middles[quad * 3] = x
+    middles[quad * 3 + 1] = y
+    middles[quad * 3 + 2] = z
+    away[quad] = (x - windCamera.x) ** 2 + (y - windCamera.y) ** 2 + (z - windCamera.z) ** 2
+  }
+  const order = Array.from(away.keys()).sort((a, b) => away[b] - away[a])
+  const index = merged.geometry.index
+  order.forEach((quad, i) => {
+    for (let corner = 0; corner < 6; corner++) index.array[i * 6 + corner] = quad * 6 + corner
+  })
+  index.needsUpdate = true
+  position.needsUpdate = true
+  normal.needsUpdate = true
+  return true
 }
 
 // A player head's layers in a skin (a path or an address; none: as they are)
@@ -497,7 +584,10 @@ function buildLayers (layers, version, model, owned, ownedGeometries, poses) {
         material.userData.shownInvisible = !!layer.iv
         const geometry = quadsGeometry(quads)
         ownedGeometries.push(geometry)
-        parent.add(new THREE.Mesh(geometry, material))
+        const mesh = new THREE.Mesh(geometry, material)
+        // (which picture, for what recolours one: a thrown potion's colour, potionTint)
+        mesh.userData.texture = texture
+        parent.add(mesh)
       }
     }
   })
@@ -618,11 +708,20 @@ function gameEntityMesh (key, version, { skin, cape } = {}) {
   if (skin) layers = layers.map((layer, index) => index === 0 ? { ...layer, tex: skinPicture(skin) } : layer)
   if (cape && entry.cape) layers = [...layers, { ...entry.cape, tex: cape }]
   const turned = buildLayers(layers, version, model, owned, ownedGeometries)
+  // (what it wears of its own while nothing else is on its body: a trader llama's decor, LlamaDecorLayer; taken off
+  // while something is worn, wearOnBody)
+  const own = entry.layers.filter((layer) => bodyLayerType(layer))
+  if (own.length > 0) {
+    model.ownBody = buildLayers(own, version, model, owned, ownedGeometries)
+    model.ownBody.traverse((object) => { if (object.isMesh) object.renderOrder = 1 })
+    turned.add(model.ownBody)
+  }
   // What these renderers draw is turned to the camera (they pose it by the camera's orientation, which
   // was none when the file was written): faceGameModel turns them each frame instead.
   model.facesCamera = CAMERA_FACING_RENDERERS.has(entry.renderer)
   if (!model.facesCamera) {
     turned.rotation.y = Math.PI
+    model.turned = turned
     mesh.add(turned)
   } else {
     // (turned about where the renderer has lifted it to before it turns it: the file has the lift in it)
@@ -703,6 +802,7 @@ function wearOnBody (mesh, type, shown, version) {
   const asset = key && data?.equippable?.[item.name]?.[0] === 'body' ? data.equippable[item.name][1] : undefined
   const shape = data?.entities[`${type}#body`]?.layers.find(bodyLayerType)
   wornScales(model, type, !!(asset && shape))
+  if (model.ownBody) model.ownBody.visible = !(asset && shape)
   if (!asset || !shape) return
   const pictures = data.equipment?.[asset]?.[bodyLayerType(shape)] ?? []
   const layers = pictures.map((picture) => ({ ...shape, tex: picture.tex, tint: picture.dye === undefined ? undefined : ((item.dye ?? picture.dye) | 0xff000000) }))
@@ -968,6 +1068,7 @@ function gameBlockMesh (name, properties, version, blockData) {
 
 module.exports = {
   gameData,
+  sortWind,
   gameEntity,
   gamePartCubes,
   slideSwirls,
